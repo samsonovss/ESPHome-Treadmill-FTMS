@@ -237,6 +237,67 @@ canvas{display:block;width:100%}
 @media(min-width:901px){.navrow{display:flex;flex-wrap:nowrap}.navrow .vtabs button{padding-inline:10px}}
 @media(max-width:900px){.header-cluster{flex-wrap:wrap}.header-cluster .tstat{flex:1}}
 @media(max-width:600px){.navrow{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.navrow .vtabs{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px;gap:0}.navrow .vtabs button{height:48px;padding:3px 0;gap:3px;flex-direction:column;font-size:10px}.header-cluster{width:100%;justify-content:flex-end}.header-cluster .tstat{padding-inline:8px;gap:10px}}
+#pane-stats .goalhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 13px;flex-wrap:wrap}
+#pane-stats h2{font-size:17px;margin:0;color:var(--text)} #pane-stats .goalhead p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.goalpreview{border:1px solid var(--line);background:var(--panel);padding:14px 16px;border-radius:14px;margin-bottom:20px}
+.goalpreview h2{display:flex;gap:9px;align-items:center}.goaltag{color:var(--muted);font-size:11px;font-weight:500;border:1px solid var(--line);border-radius:20px;padding:3px 7px}
+.goalgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:13px}.goalcell{min-width:0;padding:3px 10px 3px 12px;border-left:1px solid var(--line)}.goalcell:first-child{padding-left:0;border-left:0}
+.goalcell h3{font-size:13px;margin:0}.goalcell .goalsub,.goalcell p{font-size:12px;color:var(--muted);margin:3px 0 0}.goalcell p{margin-top:7px}
+.goalcount{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px;margin:9px 0 6px;font-variant-numeric:tabular-nums}.goalcount strong{font-size:22px}.goalcount span{font-size:12px;color:var(--muted)}
+.goaltrack{height:6px;border-radius:6px;background:var(--panel2);overflow:hidden}.goaltrack i{display:block;height:100%;border-radius:inherit;background:var(--goal)}
+/* Visual preview refinement: keep original theme and five-column layout. */
+.goalpreview{padding:16px 17px 18px}
+.goalgrid{margin-top:17px;gap:14px}.goalcell{padding:3px 12px 4px 15px}
+.goalcell .goallabel{display:flex;align-items:center;gap:9px;min-height:38px}.goalicon{width:29px;height:29px;flex:none;display:grid;place-items:center;color:var(--goal);border-radius:8px;background:color-mix(in srgb,var(--goal) 10%,transparent)}.goalicon svg{width:18px;height:18px;display:block}
+.goalcell h3{font-size:14px;font-weight:650}.goalcell .goalsub{margin-top:2px;font-size:12px;color:color-mix(in srgb,var(--text) 65%,var(--muted))}
+.goalcount{flex-wrap:nowrap;gap:5px;margin:13px 0 10px;align-items:baseline;white-space:nowrap}.goalcount strong{font-size:28px;line-height:1.15;font-weight:700;letter-spacing:-.035em}.goalcount span{font-size:12px;color:color-mix(in srgb,var(--text) 70%,var(--muted))}.goalcount .goalpct{margin-inline-start:auto;align-self:center;font-size:12px;font-weight:700;color:var(--goal);background:color-mix(in srgb,var(--goal) 13%,transparent);padding:3px 7px;border-radius:20px;line-height:1.2}
+.goaltrack{height:9px;background:color-mix(in srgb,var(--text) 9%,var(--panel));border-radius:8px}.goalcell p{margin-top:9px;color:color-mix(in srgb,var(--text) 65%,var(--muted));font-size:12px}
+#pane-stats .goalhead .backbtn{color:var(--text);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--panel));display:inline-flex;gap:7px;align-items:center}#pane-stats .goalhead .backbtn svg{width:17px;height:17px;color:var(--accent)}
+.stweeks{margin-top:auto;padding-bottom:4px}.stweekcaption{font-size:12px;color:color-mix(in srgb,var(--text) 65%,var(--muted));margin-bottom:8px}.stweekgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}.stweekgrid span{aspect-ratio:1;max-height:29px;display:grid;place-items:center;border-radius:5px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:12px}.stweekgrid span.done{background:color-mix(in srgb,var(--z2) 23%,var(--panel));border-color:color-mix(in srgb,var(--z2) 35%,var(--line));color:var(--speed)}.stweekgrid span.current{outline:1px solid var(--accent);outline-offset:1px}.stweekfoot{display:flex;justify-content:space-between;gap:5px;margin-top:7px;color:var(--muted);font-size:11px}
+#pane-stats .sthead h2{margin-right:auto}#pane-stats .sthead .muted:empty{display:none}#pane-stats .stgrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+#pane-stats .stb{padding:12px;overflow-wrap:anywhere}#pane-stats .stb p{font-size:13px}#pane-stats .stb .big{font-size:24px}#pane-stats .szl{gap:3px}#pane-stats .szl span{padding:6px 4px;font-size:11px}#pane-stats .szl em{font-size:19px}
+[data-view="stats"] .top{display:none!important}
+@media(max-width:1120px){#pane-stats .stgrid,.goalgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.goalcell:nth-child(4){padding-left:0;border-left:0}}
+@media(max-width:680px){#pane-stats .stgrid,.goalgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.goalcell:nth-child(4){padding-left:12px;border-left:1px solid var(--line)}.goalcell:nth-child(odd){padding-left:0;border-left:0}}
+@media(max-width:510px){#pane-stats .stgrid{grid-template-columns:minmax(0,1fr)}.goalpreview{padding:12px}.goalcell{padding-right:0}}
+@media(max-width:1320px){.goalgrid{gap:10px}.goalcell{padding-inline:10px 6px}.goalcount strong{font-size:25px}.goalcount .goalpct{padding:3px 5px}.goalcount{gap:3px}}
+@media(max-width:680px){.goalcount{flex-wrap:wrap}.goalcell .goallabel{gap:6px}.goalcell .goalsub{font-size:11px}}
+@media(max-width:380px){.goalgrid{grid-template-columns:minmax(0,1fr)}.goalcell{padding:10px 0!important;border-left:0!important;border-top:1px solid var(--line)}.goalcell:first-child{border-top:0}}
+@media(max-width:680px){.goalcount .goalpct{margin-inline-start:0}}
+.goalcell.done{--goal:var(--speed)!important}.goalcell.done p{color:var(--speed)}
+.goalgrid{grid-template-columns:repeat(5,minmax(0,1fr))}.goalcount{flex-wrap:wrap}
+@media(max-width:1120px){.goalgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:680px){.goalgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){.goalgrid{grid-template-columns:minmax(0,1fr)}}
+.goal-editor{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:16px;width:min(720px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;overflow:auto;box-shadow:0 24px 80px #0006}
+.goal-editor::backdrop{background:#050911b8;backdrop-filter:blur(3px)}.goal-editor form{display:grid;gap:17px;padding:24px}.goal-editor h2,.goal-editor p{margin:0}.goal-editor h2{font-size:22px;font-weight:700;letter-spacing:-.02em}.goal-editor p{font-size:13px;color:var(--muted)}
+.goal-editor .goal-dialog-head{display:flex;align-items:center;gap:12px}.goal-dialog-head .goalicon{width:40px;height:40px;flex:none;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:10px;display:grid;place-items:center}.goal-dialog-head svg{width:24px;height:24px}.goal-dialog-head p{margin-top:3px}
+.goal-editor .goal-section-title{font-size:12px;font-weight:650;letter-spacing:.045em;text-transform:uppercase;color:var(--muted);margin-bottom:9px}.goal-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.goal-editor button{border:1px solid var(--line);color:var(--text);background:var(--panel2);padding:9px 14px;border-radius:8px;font:inherit;cursor:pointer}.goal-editor button:hover:not(:disabled){border-color:var(--accent)}.goal-editor button:focus-visible,.goal-editor input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.goal-editor button:disabled{opacity:.5;cursor:default}
+.goal-editor .goal-preset{position:relative;display:grid;gap:5px;text-align:left;min-width:0;padding:12px;border-radius:11px;align-content:start;min-height:108px}.goal-preset .preset-icon{color:var(--pc);display:block;width:23px;height:23px}.preset-icon svg{width:100%;height:100%}.goal-preset strong{font-size:14px;font-weight:650}.goal-preset small{font-size:11px;color:var(--muted)}.goal-preset .preset-tick{display:none;position:absolute;top:11px;right:10px;color:var(--accent);font-size:14px}.goal-editor .goal-preset[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--panel2))}.goal-preset[aria-pressed=true] .preset-tick{display:block}
+.goal-edit-rows{border:1px solid var(--line);border-radius:11px;overflow:hidden}.goal-edit-row{display:grid;grid-template-columns:minmax(0,1fr) 166px 44px;align-items:center;gap:14px;padding:10px 12px;font-size:13px}.goal-edit-row+.goal-edit-row{border-top:1px solid var(--line)}.goal-edit-row label{display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer}.goal-edit-row label strong{display:block;font-size:13px;font-weight:650}.goal-edit-row label small{display:block;color:var(--muted);font-size:11px;margin-top:2px}.goal-edit-row .row-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:8px;color:var(--goal);background:color-mix(in srgb,var(--goal) 11%,transparent)}.row-icon svg{width:19px;height:19px}.goal-stepper{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--panel2);overflow:hidden}.goal-editor .goal-stepper button{height:34px;padding:0;border:0;border-radius:0;font-size:19px;line-height:1;color:var(--accent);background:transparent}.goal-stepper button:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 10%,transparent)}.goal-edit-row input[type=number]{appearance:textfield;-moz-appearance:textfield;min-width:0;width:100%;background:transparent;color:var(--text);border:0;padding:7px 1px;text-align:center;font:inherit;font-weight:650}.goal-edit-row input[type=number]::-webkit-inner-spin-button,.goal-edit-row input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.goal-stepper:focus-within{border-color:var(--accent)}.goal-stepper:has(input:disabled){opacity:.48}.goal-stepper input:disabled{opacity:1}
+.goal-edit-row input[type=checkbox]{appearance:none;-webkit-appearance:none;width:40px;height:23px;margin:0;justify-self:center;border:1px solid var(--line);border-radius:20px;background:var(--panel2);position:relative;cursor:pointer;transition:background .15s,border-color .15s}.goal-edit-row input[type=checkbox]::after{content:'';position:absolute;width:15px;height:15px;left:3px;top:3px;border-radius:50%;background:var(--muted);transition:transform .15s}.goal-edit-row input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}.goal-edit-row input[type=checkbox]:checked::after{transform:translateX(17px);background:#fff}.goal-edit-row input[type=checkbox]:disabled{opacity:.5;cursor:default}
+.goal-actions{display:flex;justify-content:flex-end;gap:9px;border-top:1px solid var(--line);padding-top:16px}.goal-editor button[type=submit]{background:var(--accent);border-color:var(--accent);color:#08131b;font-weight:700;min-width:130px}.goal-editor [role=status]:empty{display:none}
+@media(max-width:560px){.goal-editor form{padding:16px;gap:14px}.goal-editor h2{font-size:20px}.goal-edit-row{grid-template-columns:minmax(0,1fr) 125px 40px;gap:8px;padding:9px}.goal-stepper{grid-template-columns:28px minmax(0,1fr) 28px}.goal-preset small{font-size:10px}.goal-editor .goal-preset{padding:9px;min-height:98px}.goal-preset strong{font-size:12px}.goal-edit-row .row-icon{width:26px;height:26px}.goal-edit-row label{gap:7px}.goal-edit-row label strong{font-size:12px}}
+@media(max-width:370px){.goal-edit-row .row-icon{display:none}.goal-edit-row{grid-template-columns:minmax(0,1fr) 112px 40px;gap:5px}.goal-editor form{padding:12px}.goal-presets{gap:5px}.goal-editor .goal-preset{padding:7px}.goal-dialog-head .goalicon{display:none}}
+
+.progress-today{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;margin-top:16px;padding:15px 17px;align-items:center;border:1px solid var(--line);border-radius:14px;background:var(--panel);--today:var(--accent)}
+.progress-today[data-kind=rest],.progress-today[data-kind=recovery]{--today:var(--speed)}
+.progress-today .today-icon{width:36px;height:36px;display:grid;place-items:center;align-self:start;border-radius:10px;color:var(--today);background:color-mix(in srgb,var(--today) 12%,transparent)}.today-icon svg{width:21px;height:21px}
+#pane-stats .progress-today h2{font-size:14px}.progress-today h3{font-size:16px;margin:3px 0 0;color:var(--text)}.progress-today p{font-size:13px;color:var(--muted);margin:3px 0 0;overflow-wrap:anywhere}.progress-today .backbtn{justify-self:end}
+@media(max-width:520px){.progress-today{grid-template-columns:auto minmax(0,1fr);gap:10px;padding:13px}.progress-today .backbtn{grid-column:2;justify-self:start}}
+.progress-insights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}.progress-insights>section{margin-top:0}.progress-insights>section:only-child,.progress-insights:has(#progress-awards[hidden])>section:first-child{grid-column:1/-1}
+.progress-awards{min-width:0;padding:15px 17px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}.progress-awards[hidden]{display:none}.aw-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.aw-head h2{display:flex;align-items:center;gap:8px}#pane-stats .aw-head h2{font-size:14px}.aw-head svg{color:var(--z3);width:20px;height:20px}.aw-all{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;padding:7px 0;cursor:pointer}.aw-all:disabled{opacity:.6;cursor:default}.aw-empty{font-size:13px;color:var(--muted);margin:7px 0 0}
+.aw-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px}.aw-chip{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:7px;border:1px solid color-mix(in srgb,var(--award) 35%,var(--line));border-radius:9px;padding:8px;background:color-mix(in srgb,var(--award) 9%,var(--panel));overflow-wrap:anywhere}.aw-chip svg{width:18px;height:18px;color:var(--award)}.aw-chip strong,.aw-chip small{display:block}.aw-chip strong{font-size:13px;color:var(--award)}.aw-chip small{font-size:11px;color:var(--muted)}
+
+.aw-medal{position:relative;display:inline-grid;place-items:center;flex:none;width:42px;height:46px;color:var(--award);isolation:isolate}
+.aw-medal:before{content:'';position:absolute;top:0;width:25px;height:17px;background:color-mix(in srgb,var(--award) 65%,var(--panel2));clip-path:polygon(0 0,44% 0,50% 65%,56% 0,100% 0,75% 100%,25% 100%);z-index:-1}
+.aw-medal:after{content:'';position:absolute;bottom:0;width:34px;height:34px;border-radius:50%;border:1px solid color-mix(in srgb,var(--award) 76%,var(--line));background:radial-gradient(circle at 35% 25%,color-mix(in srgb,var(--award) 24%,var(--panel2)),var(--panel2));box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--award) 10%,transparent);z-index:-1}
+.aw-medal svg{position:absolute;bottom:8px;width:19px;height:19px;color:inherit}.aw-chip{padding:7px;gap:6px}.aw-chip .aw-medal{width:35px;height:39px}.aw-chip .aw-medal:after{width:29px;height:29px}.aw-chip .aw-medal:before{width:21px;height:14px}.aw-chip .aw-medal svg{display:block;width:16px;height:16px;bottom:7px}.aw-chip strong{color:var(--text)}.aw-chip small{margin-top:2px}.aw-head .aw-count{color:var(--muted);font-size:11px;font-weight:400;margin-left:2px}
+.goal-editor.aw-dialog{width:min(850px,calc(100% - 24px))}.aw-dialog form{gap:18px;padding:20px 22px}.aw-dialog .aw-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.aw-dialog .aw-close{padding:4px 9px;font-size:21px;line-height:1.2;color:var(--muted)}.aw-dialog .aw-overview{display:flex;align-items:center;gap:16px;padding:12px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:11px}.aw-overview strong{font-size:24px;font-weight:750;line-height:1;white-space:nowrap}.aw-overview strong small{font-size:14px;color:var(--muted);font-weight:500}.aw-overview>div{flex:1;min-width:0}.aw-overview p{font-size:12px;margin-bottom:6px}.aw-meter{height:6px;background:color-mix(in srgb,var(--muted) 16%,var(--panel2));border-radius:99px;overflow:hidden}.aw-meter i{display:block;height:100%;border-radius:inherit;background:var(--award,var(--accent))}
+.aw-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}.aw-dialog .aw-section-head h3{display:flex;align-items:center;gap:6px;color:var(--text);font-size:13px;font-weight:650;margin:0}.aw-section-head svg{width:17px;height:17px;color:var(--award)}.aw-section-head small{font-size:11px;color:var(--muted)}.aw-dialog .aw-grid{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.aw-dialog .aw-card{position:relative;display:grid;grid-template-columns:42px minmax(0,1fr);gap:5px 8px;align-items:center;min-width:0;min-height:88px;padding:9px 9px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}.aw-card.earned{border-color:color-mix(in srgb,var(--award) 36%,var(--line));background:color-mix(in srgb,var(--award) 6%,var(--panel2))}.aw-card.locked{--award:var(--muted)!important}.aw-card.locked .aw-medal{opacity:.65}.aw-card .aw-title{font-size:13px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}.aw-card.locked .aw-title{color:var(--muted)}.aw-card .aw-detail{font-size:10px;color:var(--muted);line-height:1.35;margin-top:4px;overflow-wrap:anywhere}.aw-card.earned .aw-detail{color:var(--award)}.aw-card .aw-meter{grid-column:1/-1;height:4px}.aw-card .aw-note{grid-column:1/-1;font-size:10px;color:var(--muted);line-height:1.35}.aw-card.earned .aw-note{color:var(--muted)}.aw-dialog .goal-actions{margin-top:0}.aw-dialog .aw-footnote{font-size:11px;line-height:1.45;color:var(--muted)}
+@media(max-width:900px){.progress-insights{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.aw-dialog .aw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.aw-dialog form{padding:14px;gap:15px}.aw-dialog .aw-card{min-height:84px}.aw-dialog .aw-overview{gap:10px;padding:10px}.aw-dialog .goal-dialog-head h2{font-size:18px}}
+@media(max-width:420px){.progress-awards{padding:13px}.aw-chip{grid-template-columns:1fr;justify-items:center;text-align:center;padding:6px}.aw-chip strong{font-size:12px}.aw-chip small{font-size:10px}.aw-dialog .aw-card{grid-template-columns:34px minmax(0,1fr);gap:5px;padding:7px}.aw-card .aw-medal{width:34px;height:41px}.aw-card .aw-medal:after{width:30px;height:30px}.aw-card .aw-medal svg{bottom:6px}.aw-card .aw-title{font-size:12px}}
 </style></head><body><div class="wrap">
 <div class="navrow"><div class="vtabs" id="vtabs"><button data-v="train"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14l11-7z"/></svg><span>Тренировка</span></button><button data-v="prog"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Программы</span></button><button data-v="hist"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>История</span></button><button data-v="stats"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M8 15l4-5 3 3 5-7"/></svg><span>Прогресс</span></button><button data-v="set"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Настройки</span></button></div><div class="header-cluster"><div class="tstat" id="tstat"><button class="hdr-st" id="sthr" hidden></button><button class="hdr-st" id="stapp" hidden></button><button class="hdr-temp" id="mtemp" hidden title="Температура мотора — открыть «Безопасность»"></button><button class="hdr-rf" id="strf" hidden>RunFree</button></div><slot name="header-tools"></slot></div></div><div class="top"><span class="dot" id="cdot"></span><div><h1 id="title">—</h1><div class="sub" id="subtitle"></div></div><button class="pchange" id="pchange" hidden>Сменить</button>
 <div class="spacer"></div><button class="pchange" id="dupd" hidden></button><button class="pchange" id="fupd" hidden></button><button class="qstop" id="qstop" hidden>■ Стоп</button><div class="clock" id="clock"></div></div>
@@ -255,7 +316,7 @@ canvas{display:block;width:100%}
 </div></div>
 <div class="pane" id="pane-hist" hidden><div class="hbar" id="hbar"><button id="hprev" title="Предыдущая (старше)">◀</button><span class="hpos muted" id="hpos"></span><button id="hnext" title="Следующая (новее)">▶</button><button id="hall">☰ Все тренировки</button><button id="hset" class="hgear" title="Запись тренировок"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><div class="hsetbox" id="hsetbox" hidden><b class="hst">Запись тренировок</b><div class="hsr"><span>Не сохранять короче</span><div class="hstep"><button id="hsm">−</button><b id="hsv">—</b><button id="hsp">+</button></div></div><small class="muted">0 — сохранять все</small></div><span class="hbulk muted" id="hbulk"></span><div class="hdrop" id="hdrop" hidden><div class="tabbody" id="histlist"></div></div></div><div id="legacyNotice" class="muted" style="padding:12px"></div><div id="hmain"></div><div id="hslot" hidden></div><div class="below" id="hbelow" hidden></div></div>
 <div class="pane" id="pane-prog" hidden><div class="tiles" id="tiles"></div><div id="progdetail" hidden><div class="phead"><button class="backbtn" id="progback">← Все программы</button><h2 id="ptitle"></h2><span class="spacer"></span><select id="plen" hidden><option value="">Любая длина</option><option value="s">до 3 км</option><option value="m">3–8 км</option><option value="l">8+ км</option><option value="f">★ Избранное</option><option value="u">Мои</option></select><select id="psort" hidden><option value="list">По списку</option><option value="len">По длине</option><option value="hard">По сложности</option></select><button class="pall" id="pall" hidden>⊞ Все маршруты</button><button class="padd" id="padd" hidden>＋ Маршрут</button><label class="padd" id="pgpx" hidden title="Загрузить сразу несколько GPX в «Мои»">＋ GPX<input type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden></label><span class="pstat" id="pstat"></span><button class="pgo" id="pgo" hidden>Выбрать</button></div><div class="pchips" id="pchips" hidden></div><div class="rwrap" id="rwrap"><div class="pgrid" id="proglist"></div><div class="rcol" id="rcol"><div class="rmap" id="rmap" hidden></div></div></div><div class="grid" id="plancards"></div><div class="pmain"><div id="pslot"></div><div class="setup" id="setup"></div></div><div id="mapgo" hidden></div></div></div>
-<div class="pane" id="pane-stats" hidden><div id="statsbox"></div></div>
+<div class="pane" id="pane-stats" hidden><div id="progressgoals"></div><div id="statsbox"></div><div class="progress-insights"><section id="progress-today" class="progress-today" aria-labelledby="progress-today-label"></section><section id="progress-awards" class="progress-awards" aria-labelledby="progress-awards-label" hidden></section></div></div>
 <div class="pane" id="pane-set" hidden><slot name="settings"><p class="muted">Настройки доступны в основном интерфейсе.</p></slot></div>
 <p class="foot" id="foot" hidden>Концепт. Все данные синтетические, зоны условные (108/126/144/162 уд/мин). Время ускорено ×6. Рельеф маршрута — настоящий профиль уровней Ufa 3.4 км из прошивки.</p>
 </div><div class="tip" id="tip"></div>
@@ -305,7 +366,7 @@ function pull(){const s=API.snapshot();live=s;if(s.fresh&&(s.state==='running'||
  {s.premRaw=s.prem;const L=smoothLeft();if(L!=null)s.prem=Math.round(L);}/* 24.10: every reader of live.prem (cards, header line, HIIT/fartlek plan anchors, pulse-zone bands) gets the one Treadmill-Time countdown — the status value stays in premRaw */
  /* 24.10: phase start from the firmware (Treadmill Time second the program switched) — the status arrives up to 1 s apart */
  if(s.fresh&&['running','paused'].includes(s.state)&&!backfilled&&!backfilling)backfill();
- if(s.fresh&&s.state==='stopped'&&['running','paused'].includes(prevState)){if(data.length>=2&&data.at(-1).t-data[0].t>=20){const lim=(s.minSave??0)*60,kept=!(lim>0&&data.at(-1).t<lim-2);/* 24.10: the page may miss the last 1–2 s (Treadmill Time resets at stop) — a 1:00 run seen as 0:59 was taken as 'not saved' */ /* firmware drops runs shorter than Min Workout To Save (12.10) */if(kept){makeSummary();if(view==='train'){summary={...LOCALRUN};viewing=null;view='hist';histKey='';histNote='Сохраняю тренировку…';} /* 24.10: no interim summary — its time (0:59) and graph differed from the record */ /* finished run → its summary in History; the full record replaces it in ~6 s */}doneBar(kept?0:s.minSave);}if(!summary)data=[];historyEpoch++;histComplete=false;histLoadedAt=0;histRetryAt=0;histIds=null;viewing=null;histHold=Date.now()+2000;setTimeout(()=>{histIds=null;viewing=null;loadHist();},2100);}if(s.fresh)prevState=s.state;
+ if(s.fresh&&s.state==='stopped'&&['running','paused'].includes(prevState)){if(data.length>=2&&data.at(-1).t-data[0].t>=20){const lim=(s.minSave??0)*60,kept=!(lim>0&&data.at(-1).t<lim-2);/* 24.10: the page may miss the last 1–2 s (Treadmill Time resets at stop) — a 1:00 run seen as 0:59 was taken as 'not saved' */ /* firmware drops runs shorter than Min Workout To Save (12.10) */if(kept){makeSummary();if(view==='train'){summary={...LOCALRUN};viewing=null;view='hist';histKey='';histNote='Сохраняю тренировку…';} /* 24.10: no interim summary — its time (0:59) and graph differed from the record */ /* finished run → its summary in History; the full record replaces it in ~6 s */}doneBar(kept?0:s.minSave);}if(!summary)data=[];historyEpoch++;histComplete=false;histLoadedAt=0;histRetryAt=0;histIds=null;viewing=null;histHold=Date.now()+2000;setTimeout(()=>{histIds=null;viewing=null;if(view==='stats')loadStats();else loadHist();},2100);}if(s.fresh)prevState=s.state;
  if(s.state==='running'&&c.t!=null&&(!last||c.t>last.t)){data.push(c);TAT=Date.now();}else if(s.state==='running'&&last&&c.t===last.t&&c.spd!=null&&c.spd>0&&c.spd!==last.spd)last.spd=c.spd;/* 24.10: speed is published only on the clock tick right after the time — it belongs to the current second (a 0.4-s window missed the first tick) *//* 24.10: the speed is published on the same clock tick, a moment after the time — it belongs to this second *//* 24.10: the stop zeroes the target a moment before the state turns 'stopped' — that 0 km/h sample blanked the speed line for a second (a running belt is never below 0.6) */if(data.length>14400)data.shift();}
 // ---------- formatting
 const mmss=s=>{if(s==null||!isFinite(s))return '—';s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,r=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+r:m+':'+r};
@@ -377,7 +438,7 @@ let historyOwner=window.treadmillHistoryOwner||'',historyUnowned=false,historyEp
 function historyMatches(m){if(!m)return false;const owner=m.profile?.id;return historyUnowned?owner==null||owner==='':!!historyOwner&&owner===historyOwner;}
 function historyIds(){return (histIds??[]).filter(id=>historyMatches(histMeta.get(id)));}
 function resetHistoryScope(){historyEpoch++;histLoadedAt=0;histComplete=false;rpStop();if(view==='hist'){viewing=null;summary=null;data=[];LOCALRUN=null;}histShown=12;histKey='';draw();if(view==='hist')loadHist();}
-window.addEventListener('treadmill-profile',()=>{const id=window.treadmillHistoryOwner||'';if(id===historyOwner)return;historyOwner=id;historyUnowned=false;legacySelected.clear();resetHistoryScope();});
+window.addEventListener('treadmill-profile',()=>{const id=window.treadmillHistoryOwner||'';if(id===historyOwner)return;historyOwner=id;progressSnapshot=null;historyUnowned=false;legacySelected.clear();resetHistoryScope();if(view==='stats')loadStats();});
 let legacyLater=false,legacyBusy=false,legacySelected=new Set(),legacyKey='';
 const legacyText=(ru,en)=>LANG()==='en'?en:ru;
 function legacyIds(){return (histIds??[]).filter(id=>{const m=histMeta.get(id);return m&&(m.profile?.id==null||m.profile.id==='');});}
@@ -405,11 +466,15 @@ async function legacyAssign(ids){if(legacyBusy||histBusy||statsBusy||openBusy||!
 let histHold=0,TAT=0,histComplete=false,histLoadedAt=0,histRetryAt=0,histFailures=0;
 function historyPending(){return !historyOwner&&!historyUnowned||!histComplete;}
 function historyAutoOpen(){const first=historyIds()[0];if(view!=='hist'||viewing||RP||openBusy||!first)return;const m=histMeta.get(first);if(/^Сохраняю/.test(histNote)&&LOCALRUN&&(!m?.end||Math.abs(new Date(m.end)-LOCALRUN.at)>60000)&&Date.now()-LOCALRUN.at<15000){histLoadedAt=0;histComplete=false;histRetryAt=Date.now()+1000;return;}openHist(first,true);}
-async function loadHist(){if(!API||(!historyOwner&&!historyUnowned)||legacyBusy||histBusy||statsBusy||live.state!=='stopped'||Date.now()<histHold||Date.now()<histRetryAt)return;
- if(histIds&&histLoadedAt&&Date.now()-histLoadedAt<15000){historyAutoOpen();return;}
+// Progress renders one complete archive snapshot, never intermediate pages or a pending status check.
+let progressSnapshot=null,progressRevision=0;
+const progressArchive=()=>historyOwner&&progressSnapshot?.owner===historyOwner?progressSnapshot:null;
+function acceptProgressArchive(){if(historyOwner)progressSnapshot={owner:historyOwner,rev:++progressRevision,ids:histIds??[],meta:new Map(histMeta)};}
+async function loadHist(force=false){if(!API||(!historyOwner&&!historyUnowned)||legacyBusy||histBusy||statsBusy||live.state!=='stopped'||Date.now()<histHold||Date.now()<histRetryAt)return;
+ if(!force&&histIds&&histLoadedAt&&Date.now()-histLoadedAt<15000){historyAutoOpen();return true;}
  const epoch=historyEpoch;histBusy=true;const wasComplete=histComplete;histComplete=false;if(!/^Сохраняю/.test(histNote))histNote='';renderHist();
  try{
-  if(wasComplete&&API.history.unchanged&&await API.history.unchanged()){if(epoch!==historyEpoch)return;histComplete=true;histLoadedAt=Date.now();historyAutoOpen();return;}
+  if(wasComplete&&API.history.unchanged&&await API.history.unchanged()){if(epoch!==historyEpoch)return;histComplete=true;histLoadedAt=Date.now();if(!progressArchive())acceptProgressArchive();historyAutoOpen();return true;}
   const publish=async(ids,recent=false)=>{if(epoch!==historyEpoch)return;histIds=[...new Set([...(histIds||[]),...ids])].sort().reverse();for(const id of ids){const m=API.history.meta.get(id);if(m)histMeta.set(id,m);}renderHist();if(recent){
    // Resolve unknown newer ownership before choosing a matching record. Never trust browser ownership hints.
    for(const id of ids){if(epoch!==historyEpoch)return;if(!API.history.meta.has(id)){const m=await API.history.summary(id);if(epoch!==historyEpoch)return;API.history.meta.set(id,m);histMeta.set(id,m);}if(historyIds().includes(id)){if(!viewing&&view==='hist'&&!RP&&!openBusy)openHist(id,true);while(openBusy){await sleep(50);if(epoch!==historyEpoch)return;}break;}}
@@ -417,9 +482,9 @@ async function loadHist(){if(!API||(!historyOwner&&!historyUnowned)||legacyBusy|
   const ids=await API.history.ids(publish);if(epoch!==historyEpoch)return;await publish(ids,true);saveCache();
   // Newest first. Open the first matching record immediately, not after N serial file reads.
   for(const id of ids){if(epoch!==historyEpoch)return;if(live.state!=='stopped')throw Error('historyRecording');if(!API.history.meta.has(id)){while(openBusy){await sleep(150);if(epoch!==historyEpoch)return;}const m=await API.history.summary(id);if(epoch!==historyEpoch)return;API.history.meta.set(id,m);histMeta.set(id,m);renderHist();}}
-  if(epoch!==historyEpoch)return;histIds=ids;for(const id of histMeta.keys())if(!ids.includes(id))histMeta.delete(id);histComplete=true;histLoadedAt=Date.now();histFailures=0;histRetryAt=0;saveCache();historyAutoOpen();
+  if(epoch!==historyEpoch)return;histIds=ids;for(const id of histMeta.keys())if(!ids.includes(id))histMeta.delete(id);histComplete=true;histLoadedAt=Date.now();histFailures=0;histRetryAt=0;acceptProgressArchive();saveCache();historyAutoOpen();return true;
  }catch(e){if(epoch!==historyEpoch)return;histComplete=false;histLoadedAt=0;histNote=e.message==='historyRecording'?'Архив занят. Повторяем…':'Архив недоступен. Повторяем…';histRetryAt=Date.now()+Math.min(10000,1000*2**Math.min(histFailures++,3));}
- finally{histBusy=false;histKey='';renderHist();if(epoch!==historyEpoch)setTimeout(loadHist,0);}}
+ finally{histBusy=false;histKey='';renderHist();if(epoch!==historyEpoch&&view==='hist')setTimeout(loadHist,0);}}
 // Summary under the chart: verdict + actions in one row, energy in a remembered «Подробнее» fold.
 function sumLayout(){const sb=$('sumbox'),q=k=>sb.querySelector(k),txt=document.createElement('div'),row=document.createElement('div');txt.className='sumtxt';row.className='sumrow';
  for(const el of [...sb.children])if(!el.matches('.sumact'))txt.append(el);row.append(txt);const act=q('.sumact');if(act)row.append(act);
@@ -650,14 +715,206 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 /* Progress tab: week / month / year analysis from per-workout summaries (cached in histMeta) */
 let statsPer='w',statsBusy=false,statsKey='',statsFail=new Set(),statsNote='';
 const dayKey=ms=>new Date(ms).toLocaleDateString('sv',{timeZone:TZO()}),dayNum=k=>{const [y,m,d]=k.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5;};
-async function loadStats(){if(!API||legacyBusy||histBusy||statsBusy||live.state!=='stopped')return;statsBusy=true;statsNote='';renderStats();
- try{if(!histIds||!histComplete){histIds=await API.history.ids();for(const id of histIds)if(!API.history.meta.has(id))histMeta.delete(id);}for(const [k,v] of API.history.meta||[])histMeta.set(k,v);let n=0;
-  for(const id of histIds){if(histMeta.has(id)||statsFail.has(id))continue;while(openBusy)await sleep(150);if(live.state!=='stopped'||view!=='stats')break;
-   try{histMeta.set(id,await API.history.summary(id));}catch(e){if(e.message==='historyRecording')break;statsFail.add(id);}
-   if(++n%6===0){saveCache();renderStats();}}
-  saveCache();}
- catch(e){statsNote=e.message==='historyRecording'?'':'Архив недоступен';}finally{statsBusy=false;renderStats();}}
-function statsRows(){const out=[];for(const id of histIds??[]){const m=histMeta.get(id);if(!m||!historyOwner||m.profile?.id!==historyOwner||!m.start||!(m.duration_sec>=60))continue;const t=Date.parse(m.start);if(!Number.isFinite(t))continue;
+// Progress goals count saved summaries only, independent of analytics periods.
+function goalTotals(ids, meta, owner, now, tz, complete){
+ if(!complete||!owner||!Array.isArray(ids))return null;
+ const formatter=new Intl.DateTimeFormat('sv',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'});
+ const today=dayNum(formatter.format(now)), week=today-((today+3)%7+7)%7;
+ const date=new Date(today*864e5), month=Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),1)/864e5;
+ let dayKm=0, weekKm=0, monthKm=0, daySec=0, weekSec=0;
+ for(const id of new Set(ids)){
+  const m=meta.get(id);if(!m)return null;
+  if(m.profile?.id!==owner||!m.start||m.wall_time_valid===false)continue;
+  const t=Date.parse(m.start);if(!Number.isFinite(t)||t>now)continue;
+  const day=dayNum(formatter.format(t)),km=Number.isFinite(m.distance_km)&&m.distance_km>0?m.distance_km:0,sec=Number.isFinite(m.duration_sec)&&m.duration_sec>0?m.duration_sec:0;
+  if(day===today){dayKm+=km;daySec+=sec;}if(day>=week){weekKm+=km;weekSec+=sec;}if(day>=month)monthKm+=km;
+ }
+ return {dayKm,weekKm,monthKm,daySec,weekSec};
+}
+// Reuse the archive's pagination, revision checks and retry handling rather than reading a second copy.
+// Triggered by entering Progress, changing profile or finishing a workout. Retry only incomplete reads, not successful ones.
+function makeProgressRefresh(current,parts,schedule=setTimeout,cancel=clearTimeout){
+ let generation=0,timer;
+ return ()=>{
+  const g=++generation;cancel(timer);const active=()=>g===generation&&current();
+  const step=async(pending,retries)=>{
+   for(const read of [...pending]){if(!active())return;if(await read())pending.delete(read);}
+   if(active()&&pending.size&&retries>0)timer=schedule(()=>void step(pending,retries-1),2500);
+  };
+  if(active())void step(new Set(parts),12);
+ };
+}
+const loadStats=makeProgressRefresh(()=>view==='stats'&&live.state==='stopped'&&!!historyOwner,[
+ async()=>{const done=await loadHist(true);if(view==='stats')renderStats();return done;},
+ ()=>loadGoals(),()=>loadAwards()
+]);
+let goalKey='';
+const goalSvg=(kind)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${({shoe:'<path d="M4 4l4 1 3 6 4 2 5 1a2 2 0 0 1 2 2v3H5a3 3 0 0 1-3-3l2-12Z"/><path d="M2 16h20M10 9l-2 2m4 0-2 2"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-13 5h3m3 0h2"/>',month:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-14 4h1m3 0h1m3 0h1m-9 3h1m3 0h1m3 0h1"/>',clock:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6m-3 0v3m6 1 2-2"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="m12 12 9-9m-4 0h4v4"/>'})[kind]}</svg>`;
+const goalDefs=[
+ ['Сегодня','Today','Дистанция','Distance','км','km','shoe','var(--accent)',30000],
+ ['Неделя','Week','Дистанция','Distance','км','km','calendar','var(--speed)',210000],
+ ['Месяц','Month','Дистанция','Distance','км','km','month','#b993ee',930000],
+ ['Сегодня','Today','Активное время','Active time','мин','min','clock','var(--z3)',1440],
+ ['Неделя','Week','Активное время','Active time','мин','min','clock','var(--z3)',10080],
+];
+const goalPresets=[['Лёгкий старт','Easy start',[1000,5000,20000,10,50]],['Умеренный','Moderate',[3000,15000,60000,25,150]],['Активный','Active',[5000,25000,100000,40,240]]];
+const goalDefault=()=>({name:'goals-v1',mask:0,values:[...goalPresets[0][2]]});
+const goalText=(ru,en)=>LANG()==='en'?en:ru;
+function goalDecode(d){const g=d?.items?.[0];if(Array.isArray(d?.items)&&d.items.length===0)return goalDefault();
+ if(d?.items?.length!==1||g?.name!=='goals-v1'||!Number.isInteger(g.mask)||g.mask<0||g.mask>31||!Array.isArray(g.values)||g.values.length!==5||!g.values.every((v,i)=>Number.isInteger(v)&&v>=1&&v<=goalDefs[i][8]))throw Error('invalid_goals');
+ return {name:g.name,mask:g.mask,values:g.values};}
+function goalBadge(value,target){const met=value>=target-1e-10;const ratio=value/target*100;return {met,percent:met?Math.max(100,Math.round(ratio*10)/10):Math.min(99.9,Math.round(ratio*10)/10),fill:met?100:ratio};}
+function goalScope(){if(goalState.owner!==historyOwner)goalState={owner:historyOwner,value:null,fetching:false,saving:false,failed:false};return goalState;}
+let goalState={};
+async function loadGoals(){const slot=goalScope();if(!API?.goals)return true;if(!slot.owner||live.state!=='stopped'||slot.saving||slot.fetching)return;
+ slot.fetching=true;try{const value=goalDecode(await API.goals(slot.owner));if(goalScope()!==slot)return;slot.value=value;slot.failed=false;return true;}catch{if(goalScope()!==slot)return;slot.failed=true;}finally{slot.fetching=false;if(view==='stats'){renderGoals();renderToday();}}}
+function openGoals(){
+ const slot=goalScope(),l=goalText;if(!slot.value||slot.saving||slot.failed||live.state!=='stopped')return;
+ const dlg=document.createElement('dialog');dlg.className='goal-editor';dlg.setAttribute('aria-label',l('Настройка целей','Goal settings'));
+ dlg.innerHTML=`<form><div class="goal-dialog-head"><span class="goalicon">${goalSvg('target')}</span><div><h2>${l('Настройка целей','Goal settings')}</h2><p>${l('Выберите набор или задайте свои значения.','Choose a preset or enter your own targets.')}</p></div></div><section><div class="goal-section-title">${l('Готовые наборы','Presets')}</div><div class="goal-presets" role="group" aria-label="${l('Готовые наборы','Presets')}"></div></section><section><div class="goal-section-title">${l('Ваши цели','Your goals')}</div><div class="goal-edit-rows"></div><p style="margin-top:9px">${l('В прогрессе видны только включённые цели.','Only enabled goals appear in Progress.')}</p></section><p role="status" aria-live="polite"></p><div class="goal-actions"><button type="button" data-close>${l('Отмена','Cancel')}</button><button type="submit">${l('Сохранить','Save')}</button></div></form>`;
+ const form=dlg.querySelector('form'),status=dlg.querySelector('[role=status]'),close=dlg.querySelector('[data-close]'),submit=dlg.querySelector('[type=submit]');
+ const rows=goalDefs.map(([day,period,ru,en,unit,unitEn,kind,color,max],i)=>{
+  const row=document.createElement('div'),label=l(ru,en)+' · '+l(day,period).toLowerCase(),scale=i<3?1000:1,unitLabel=l(unit,unitEn);row.className='goal-edit-row';row.innerHTML=`<label for="goal-value-${i}"><span class="row-icon" style="--goal:${color}">${goalSvg(kind)}</span><span><strong>${l(ru,en)}</strong><small>${l(day,period)} · ${unitLabel}</small></span></label><div class="goal-stepper"><button type="button" data-delta="-1" aria-label="${l('Уменьшить: ','Decrease: ')}${label}">−</button><input id="goal-value-${i}" type="number" inputmode="${i<3?'decimal':'numeric'}" min="${1/scale}" max="${max/scale}" step="${1/scale}" required><button type="button" data-delta="1" aria-label="${l('Увеличить: ','Increase: ')}${label}">+</button></div><input type="checkbox" role="switch" aria-label="${l('Включить: ','Enable: ')}${label}">`;
+  dlg.querySelector('.goal-edit-rows').append(row);const [input,check]=row.querySelectorAll('input'),steps=[...row.querySelectorAll('[data-delta]')];
+  const increment=[0.5,1,5,5,10][i];steps.forEach(b=>b.onclick=()=>{if(input.disabled)return;const cur=Number.isFinite(input.valueAsNumber)?input.valueAsNumber:slot.value.values[i]/scale;input.value=Math.min(max,Math.max(1,Math.round((cur+Number(b.dataset.delta)*increment)*scale)))/scale;input.dispatchEvent(new Event('input',{bubbles:true}));});return {input,check,scale,steps};});
+ let busy=false,uncertain=false;let baseline=JSON.stringify(slot.value);
+ const read=()=>({name:'goals-v1',mask:rows.reduce((m,{check},i)=>check.checked?m|(1<<i):m,0),values:rows.map(({input,scale,check},i)=>{const n=Math.round(input.valueAsNumber*scale);return !check.checked&&(!Number.isInteger(n)||n<1||n>goalDefs[i][8])?slot.value.values[i]:n;})});
+ const buttons=goalPresets.map(([ru,en,values],i)=>{const b=document.createElement('button');b.type='button';b.className='goal-preset';b.style.setProperty('--pc',['var(--z3)','var(--accent)','#b993ee'][i]);b.innerHTML=`<span class="preset-icon">${goalSvg(['shoe','target','calendar'][i])}</span><span class="preset-tick" aria-hidden="true">✓</span><strong>${l(ru,en)}</strong><small>${values[1]/1000} ${l('км','km')} · ${values[4]} ${l('мин','min')} / ${l('нед.','wk')}</small>`;b.onclick=()=>write({mask:31,values});dlg.querySelector('.goal-presets').append(b);return b;});
+ function reflect(){const g=read();buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(g.mask===31&&g.values.every((v,j)=>v===goalPresets[i][2][j]))));}
+ function sync(){rows.forEach(({input,check,steps})=>{check.disabled=busy;input.disabled=busy||!check.checked;steps.forEach(b=>b.disabled=input.disabled);});buttons.forEach(b=>b.disabled=busy);close.disabled=busy;submit.disabled=busy||uncertain;reflect();}
+ function write(g){rows.forEach(({input,check,scale},i)=>{input.value=g.values[i]/scale;check.checked=!!(g.mask&(1<<i));});sync();}
+ form.oninput=sync;write(slot.value);
+ const leave=()=>{if(!busy&&(uncertain||JSON.stringify(read())===baseline||confirm(l('Закрыть без сохранения?','Close without saving?'))))dlg.close();};
+ close.onclick=leave;dlg.oncancel=e=>{e.preventDefault();leave();};dlg.onclose=()=>dlg.remove();
+ form.onsubmit=async e=>{e.preventDefault();if(busy||uncertain||!form.reportValidity())return;
+  if(goalScope()!==slot||live.state!=='stopped'||slot.fetching||slot.failed||JSON.stringify(slot.value)!==baseline){status.textContent=l('Настройки или состояние дорожки изменились. Закройте окно и откройте его снова.','Settings or treadmill state changed. Close and reopen this window.');return;}
+  const next=JSON.stringify(read());if(next===baseline){dlg.close();return;}
+  busy=slot.saving=true;sync();status.textContent=l('Сохраняем и проверяем…','Saving and checking…');let confirmed=false;
+  try{await API.goals(slot.owner,JSON.parse(next));}catch{/* A lost response does not prove failure. Read back; do not replay the write. */}
+  try{const value=goalDecode(await API.goals(slot.owner));if(goalScope()===slot){slot.value=value;slot.failed=false;confirmed=JSON.stringify(value)===next;}}catch{slot.failed=true;}
+  busy=slot.saving=false;if(view==='stats'){renderGoals();renderToday();}
+  if(confirmed){baseline=next;dlg.close();return;}uncertain=true;sync();status.textContent=l('Сохранение не подтверждено. Запрос не повторяли. Закройте окно и проверьте настройки.','Save not confirmed. The request was not repeated. Close this window and check the settings.');};
+ $('pane-stats').append(dlg);dlg.showModal();
+}
+// Round labels only: exact totals still drive completion, percentages and awards.
+function goalAmount(n,isTime,locale,remaining=false){
+ const format=(v,d)=>v.toLocaleString(locale,{maximumFractionDigits:d});
+ if(!isTime)return n>0&&n<0.1?'&lt; '+format(0.1,1):format(n,1);
+ return format(remaining&&n>0?Math.max(1,Math.ceil(n-1e-10)):Math.floor(n+1e-10),0);
+}
+function renderGoals(){
+ const box=$('progressgoals');if(!box)return;
+ const l=goalText,locale=LANG()==='en'?'en':'ru',nf=n=>n.toLocaleString(locale,{maximumFractionDigits:1}),slot=goalScope();
+ const now=Date.now(),stopped=live.state==='stopped',archive=progressArchive(),ready=stopped&&!!archive;
+ const status=!historyOwner?l('Ждём профиль…','Waiting for profile…'):!stopped?l('Прогресс обновится после сохранения тренировки.','Progress updates after the workout is saved.'):slot.failed?l('Настройки целей пока недоступны.','Goal settings are temporarily unavailable.'):!slot.value?l('Загружаем цели…','Loading goals…'):!slot.value.mask?l('Цели не включены. Настройте их, когда захотите.','No goals enabled. Set them whenever you are ready.'):histRetryAt>now?l('История пока недоступна. Повторяем…','History is temporarily unavailable. Retrying…'):l('Загружаем историю…','Loading history…');
+ const editable=!!(stopped&&slot.value&&!slot.failed&&!slot.saving);
+ const key=JSON.stringify([LANG(),TZO(),dayKey(now),historyOwner,archive?.rev,ready,ready&&slot.value?null:status,slot.value,editable]);if(key===goalKey)return;goalKey=key;
+ const totals=ready&&slot.value?.mask?goalTotals(archive.ids,archive.meta,historyOwner,now,TZO(),true):null;
+ const amounts=totals?[totals.dayKm,totals.weekKm,totals.monthKm,totals.daySec/60,totals.weekSec/60]:[];
+ const markup=`<div class="goalhead"><div><h2>${l('Прогресс','Progress')}</h2><p>${l('Цели, регулярность и динамика тренировок','Goals, consistency and workout trends')}</p></div><button class="backbtn" type="button" ${editable?'':'disabled'}>${goalSvg('target')}${l('Настроить цели','Edit goals')}</button></div><section class="goalpreview" aria-label="${l('Цели','Goals')}"><h2>${l('Цели','Goals')}</h2><div class="${totals?'goalgrid':''}">${!totals?`<p role="status" class="muted">${status}</p>`:goalDefs.map(([ru,en,sr,se,ur,ue,icon,c],i)=>{
+  if(!(slot.value.mask&(1<<i)))return '';const label=l(ru,en),metric=l(sr,se),unit=l(ur,ue),a=amounts[i],b=slot.value.values[i]/(i<3?1000:1),badge=goalBadge(a,b),amount=(n,remaining=false)=>goalAmount(n,i>=3,locale,remaining);
+  return `<div class="goalcell${badge.met?' done':''}" style="--goal:${c}"><div class="goallabel"><span class="goalicon">${goalSvg(icon)}</span><div><h3>${label}</h3><div class="goalsub">${metric}</div></div></div><div class="goalcount"><strong>${amount(a)}</strong><span>/ ${amount(b)} ${unit}</span><span class="goalpct">${badge.met?'<span aria-hidden="true" style="color:inherit">✓</span> ':''}${nf(badge.percent)}%</span></div><div class="goaltrack" role="progressbar" aria-label="${label} · ${metric}, ${unit}" aria-valuemin="0" aria-valuenow="${badge.met?b:a}" aria-valuemax="${b}" aria-valuetext="${nf(badge.percent)}%"><i style="width:${badge.fill}%"></i></div><p>${badge.met?l('Цель выполнена','Goal met'):`${l('Осталось','Remaining')}: ${amount(b-a,true)} ${unit}`}</p></div>`;}).join('')}</div></section>`;
+ box.innerHTML=markup;box.querySelector('.backbtn').onclick=openGoals;
+}
+// Daily hint: use saved active minutes as the comparable workload signal, even without a heart-rate monitor.
+function dailyHint(ids,meta,owner,now,tz,goals,totals){
+ const format=new Intl.DateTimeFormat('sv',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}),today=dayNum(format.format(now)),days=new Map();
+ for(const id of new Set(ids)){
+  const m=meta.get(id);if(m?.profile?.id!==owner||m.wall_time_valid===false||!Number.isFinite(m.duration_sec)||m.duration_sec<=0)continue;
+  const time=Date.parse(m.start);if(!Number.isFinite(time)||time>now)continue;
+  const d=dayNum(format.format(time));if(d<today-34)continue;
+  days.set(d,(days.get(d)||0)+m.duration_sec/60);
+ }
+ const activity=[totals.dayKm,totals.weekKm,totals.monthKm,totals.daySec/60,totals.weekSec/60],targets=goals.values.map((v,i)=>i<3?v/1000:v);
+ const enabled=activity.map((_,i)=>i).filter(i=>goals.mask&(1<<i)),met=i=>goalBadge(activity[i],targets[i]).met;
+ if(totals.daySec>=300)return {kind:'rest',reason:'today'};
+ if(enabled.some(i=>(i===0||i===3)&&met(i)))return {kind:'rest',reason:'daily'};
+ if(enabled.length&&enabled.every(met))return {kind:'rest',reason:'goals'};
+ const typicalDays=[...days].filter(([d,v])=>d<today&&d>=today-28&&v>=5).map(([,v])=>v).sort((a,b)=>a-b);
+ const n=typicalDays.length,typical=n?(typicalDays[(n-1)>>1]+typicalDays[n>>1])/2:0,back=i=>days.get(today-i)||0;
+ const recent=Array.from({length:7},(_,i)=>back(i)).reduce((a,b)=>a+b,0);
+ const previous=Array.from({length:4},(_,w)=>Array.from({length:7},(_,i)=>back(7+w*7+i)).reduce((a,b)=>a+b,0));
+ const usual=previous.reduce((a,b)=>a+b,0)/previous.length;
+ if([1,2,3].every(i=>back(i)>=5))return {kind:'recovery',reason:'streak'};
+ if(n>=4&&back(1)>=20&&back(1)>typical*1.5)return {kind:'recovery',reason:'yesterday'};
+ if(previous.filter(v=>v>=5).length>=3&&recent>=usual+20&&recent>usual*1.3)return {kind:'recovery',reason:'week'};
+ const focus=[3,0,4,1,2].find(i=>enabled.includes(i)&&!met(i)),left=focus===undefined?null:targets[focus]-activity[focus];
+ if(n<3)return {kind:'intro',focus,left};
+ const upper=Math.min(20,Math.max(5,Math.floor(typical/5)*5),focus===3||focus===4?Math.floor(left):Infinity);
+ return {kind:'walk',focus,left,upper};
+}
+let todayHintKey='';
+function renderToday(){
+ const box=$('progress-today');if(!box)return;
+ const now=Date.now(),slot=goalScope(),stopped=live.state==='stopped',archive=progressArchive(),ready=!!(API&&stopped&&archive&&slot.value);
+ const key=JSON.stringify([LANG(),TZO(),dayKey(now),historyOwner,archive?.rev,ready,slot.value,stopped,!ready&&slot.failed,!ready&&histRetryAt>now]);if(key===todayHintKey)return;todayHintKey=key;
+ const l=goalText,fmt=n=>n.toLocaleString(LANG()==='en'?'en':'ru',{maximumFractionDigits:1});
+ const totals=ready?goalTotals(archive.ids,archive.meta,historyOwner,now,TZO(),true):null;
+ const h=totals?dailyHint(archive.ids,archive.meta,historyOwner,now,TZO(),slot.value,totals):{kind:'pending'};
+ const heading={rest:l('Сегодня можно отдохнуть','Rest is an option today'),recovery:l('День восстановления','A recovery day'),intro:l('Короткая прогулка, если хочется','A short walk, if you feel like it'),walk:h.upper>=5?l(`Спокойная прогулка до ${h.upper} мин`,`An easy walk of up to ${h.upper} min`):l('Немного движения, если хочется','A little movement, if you feel like it')};
+ const details={
+  today:l('Сегодня вы уже двигались. Добавлять тренировку ради цифр не нужно.','You’ve already been active today. No need to add another workout just for the numbers.'),
+  daily:l('Одна из дневных целей уже выполнена. На сегодня этого достаточно.','You’ve already met a daily goal. That can be enough for today.'),
+  goals:l('Все включённые цели выполнены. Отдых тоже часть прогресса.','All enabled goals are met. Rest is part of progress, too.'),
+  streak:l('Вы занимались три дня подряд. Можно отдохнуть или немного пройтись в комфортном темпе.','You’ve been active three days in a row. Consider resting or taking a short, easy walk.'),
+  yesterday:l('Вчера вы занимались дольше обычного. Если хочется движения, пусть оно будет лёгким.','You trained longer than usual yesterday. If you feel like moving, keep it easy.'),
+  week:l('За последние 7 дней активного времени больше, чем обычно. Не нужно наверстывать цели сегодня.','You’ve been active for longer than usual over the last 7 days. No need to catch up on goals today.'),
+ };
+ const targetPhrase=h.focus===undefined?'':h.focus===0||h.focus===3?l('До цели на сегодня','To today’s goal'):h.focus===2?l('До цели на месяц','To the monthly goal'):l('До цели на неделю','To the weekly goal');
+ const left=h.left>0?(h.left<.1?l('меньше 0,1','less than 0.1'):fmt(h.left)):'';
+ const context=targetPhrase&&left?` ${targetPhrase} — ${left} ${h.focus<3?l('км','km'):l('мин','min')}.`:'';
+ const copy=details[h.reason]||(h.kind==='pending'?(!stopped?l('Подсказка обновится после сохранения тренировки.','The suggestion updates after the workout is saved.'):slot.failed||histRetryAt>now?l('Подсказка появится, когда будут доступны история и цели.','The suggestion will appear when history and goals are available.'):l('Ждём историю и цели выбранного профиля…','Waiting for the selected profile’s history and goals…')):h.kind==='intro'?l('Истории пока мало. Начните с комфортного для себя объёма, если сегодня хочется двигаться.','There isn’t much history yet. If you feel like moving today, choose an amount that feels comfortable.')+context:l('Это вариант на сегодня, не обязательство.', 'This is an option for today, not an obligation.')+context);
+ const move=h.kind==='intro'||h.kind==='walk';box.dataset.kind=h.kind;
+ box.innerHTML=`<span class="today-icon">${goalSvg(move?'shoe':'clock')}</span><div><h2 id="progress-today-label">${l('Рекомендация на сегодня','Today’s suggestion')}</h2>${heading[h.kind]?`<h3>${heading[h.kind]}</h3>`:''}<p>${copy}</p></div>${move?`<button class="backbtn" type="button">${l('К тренировке','Go to Workout')}</button>`:''}`;
+ if(move)box.querySelector('button').onclick=()=>setView('train');
+}
+// Display catalog; earned timestamps and totals are authoritative on the device.
+const awardGroups=[
+ ['distance','Общая дистанция','Total distance','shoe','var(--accent)',[[5,'5 км','5 km'],[25,'25 км','25 km'],[50,'50 км','50 km'],[100,'100 км','100 km'],[250,'250 км','250 km'],[500,'500 км','500 km'],[1000,'1000 км','1000 km']]],
+ ['time','Активное время','Active time','clock','var(--z3)',[[30,'30 мин','30 min'],[120,'2 ч','2 h'],[600,'10 ч','10 h'],[1500,'25 ч','25 h'],[3000,'50 ч','50 h'],[6000,'100 ч','100 h'],[15000,'250 ч','250 h']]],
+ ['weeks','Регулярность','Consistency','calendar','#c4a7f5',[[2,'2 недели','2 weeks'],[4,'4 недели','4 weeks'],[8,'8 недель','8 weeks'],[16,'16 недель','16 weeks'],[26,'26 недель','26 weeks'],[52,'52 недели','52 weeks']]],
+ ['goals','Выполнение целей','Goals met','target','var(--speed)',[['day','Дневная цель','Daily goal'],['week','Недельная цель','Weekly goal'],['month','Месячная цель','Monthly goal']]],
+];
+const trophyIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8v7a4 4 0 0 1-8 0V3Zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 3v4m-4 3h8m-7 0v-3h6v3"/></svg>';
+const awardMedal=x=>`<span class="aw-medal" aria-hidden="true">${goalSvg(x.icon)}</span>`;
+let awardKey='',awardDialog=null,awardState={};
+function awardScope(){if(awardState.owner!==historyOwner)awardState={owner:historyOwner,value:null,error:false,busy:false,pending:false};return awardState;}
+function decodeAwards(d){
+ if(!d||!d.earned||typeof d.earned!=='object'||Array.isArray(d.earned)||!d.values||!['distance','time','weeks'].every(k=>Number.isFinite(d.values[k])&&d.values[k]>=0))throw Error('invalid_awards');
+ const earned={};for(const [g,,,,,levels] of awardGroups)for(const [cut] of levels){const id=g+'-'+cut,at=d.earned[id];if(Number.isFinite(at)&&at>=0&&at<=8640000000000000)earned[id]=at;}
+ return {earned,values:d.values};
+}
+async function loadAwards(){
+ const slot=awardScope();if(!API?.achievements)return true;if(!slot.owner||live.state!=='stopped'||slot.busy)return;
+ slot.busy=true;
+ try{const data=await API.achievements(slot.owner);if(awardScope()!==slot)return;
+  if(data?.state==='pending'){slot.pending=true;slot.error=false;}
+  else{slot.value=decodeAwards(data);slot.pending=false;slot.error=false;return true;}
+ }catch{if(awardScope()!==slot)return;slot.error=true;slot.pending=false;}
+ finally{slot.busy=false;if(view==='stats')renderAwards();}
+}
+function renderAwards(){
+ const box=$('progress-awards');if(!box||!API?.achievements)return;box.hidden=false;
+ const slot=awardScope(),l=goalText,ready=!!slot.value,progress=slot.value,unlocked=progress?.earned||{};
+ const key=JSON.stringify([LANG(),TZO(),historyOwner,progress,slot.error,slot.pending,live.state==='stopped']);if(key===awardKey)return;awardKey=key;
+ const specs=awardGroups.flatMap(([group,ru,en,icon,color,levels])=>levels.map(([cut,ruName,enName])=>({id:group+'-'+cut,group,cut,section:l(ru,en),title:l(ruName,enName),icon,color})));
+ const earned=specs.filter(item=>Number.isFinite(unlocked[item.id])).sort((a,b)=>unlocked[b.id]-unlocked[a.id]||(Number(b.cut)||0)-(Number(a.cut)||0));
+ const seen=new Set(),recent=earned.filter(x=>{if(seen.has(x.group))return false;seen.add(x.group);return true;}).slice(0,3);
+ box.innerHTML=`<div class="aw-head"><h2 id="progress-awards-label">${trophyIcon}${l('Достижения','Achievements')}${ready?`<span class="aw-count">${earned.length}/${specs.length}</span>`:''}</h2><button type="button" class="aw-all" ${ready?'':'disabled'}>${l('Все достижения','All achievements')} ›</button></div>${recent.length?`<div class="aw-chips">${recent.map(x=>`<div class="aw-chip" style="--award:${x.color}">${awardMedal(x)}<div><strong>✓ ${x.title}</strong><small>${x.section}</small></div></div>`).join('')}</div>`:`<p class="aw-empty">${ready?l('Пока нет значков. Первые появятся по мере тренировок.','No badges yet. The first ones will come as you train.'):slot.error?l('Достижения пока недоступны.','Achievements are temporarily unavailable.'):slot.pending?l('Подсчитываем достижения по истории…','Counting achievements from workout history…'):l('Загружаем достижения…','Loading achievements…')}</p>`}`;
+ if(!ready)return;
+ box.querySelector('button').onclick=()=>{
+  const dialog=document.createElement('dialog');awardDialog=dialog;dialog.className='goal-editor aw-dialog';dialog.setAttribute('aria-label',l('Все достижения','All achievements'));
+  const fmt=n=>n.toLocaleString(LANG()==='en'?'en':'ru',{maximumFractionDigits:1});
+  const dateFmt=new Intl.DateTimeFormat(LANG()==='en'?'en':'ru',{timeZone:TZO(),day:'numeric',month:'short',year:'numeric'});
+  const meter=(value,max,label)=>`<div class="aw-meter" role="progressbar" aria-label="${label}" aria-valuemin="0" aria-valuenow="${Math.min(max,Math.max(0,value))}" aria-valuemax="${max}"><i style="width:${Math.min(100,Math.max(0,value/max*100))}%"></i></div>`;
+  const card=x=>{const done=Number.isFinite(unlocked[x.id]),isGoal=x.group==='goals',value=isGoal?0:progress.values[x.group],scale=x.group==='time'&&x.cut>=120?60:1,unit=x.group==='distance'?l('км','km'):x.group==='time'?(scale===60?l('ч','h'):l('мин','min')):l('нед.','wk');
+   const detail=done?l('✓ Получено','✓ Earned'):isGoal?l('Ещё не получено','Not yet earned'):`${fmt(Math.min(value,x.cut)/scale)} / ${fmt(x.cut/scale)} ${unit}`;
+   return `<li class="aw-card ${done?'earned':'locked'}" data-badge="${x.id}" style="--award:${x.color}">${awardMedal(x)}<div><div class="aw-title">${x.title}</div><div class="aw-detail">${detail}</div></div>${done?`<div class="aw-note">${unlocked[x.id]>1?dateFmt.format(unlocked[x.id]):l('Дата неизвестна','Date unknown')}</div>`:isGoal?`<div class="aw-note">${l('За первое выполнение','First completion')}</div>`:meter(value,x.cut,x.title)}</li>`;};
+  dialog.innerHTML=`<form method="dialog"><div class="aw-top"><div class="goal-dialog-head"><span class="goalicon">${trophyIcon}</span><div><h2>${l('Все достижения','All achievements')}</h2><p>${l('Каждый шаг имеет значение','Every step counts')}</p></div></div><button class="aw-close" aria-label="${l('Закрыть','Close')}" value="close">×</button></div><div class="aw-overview"><strong>${earned.length} <small>/ ${specs.length}</small></strong><div><p>${l('Получено достижений','Achievements earned')}</p>${meter(earned.length,specs.length,l('Всего достижений','All achievements'))}</div></div>${awardGroups.map(([group,ru,en,icon,color])=>{const items=specs.filter(x=>x.group===group),count=items.filter(x=>Number.isFinite(unlocked[x.id])).length;return `<section style="--award:${color}"><div class="aw-section-head"><h3>${goalSvg(icon)}${l(ru,en)}</h3><small>${count} / ${items.length}</small></div><ul class="aw-grid">${items.map(card).join('')}</ul></section>`;}).join('')}<p class="aw-footnote">${l('Регулярность — лучшая серия недель подряд. Награды не сгорают. Значки за цели в этом превью демонстрационные.','Consistency is the best consecutive-week streak. Awards never expire. Goal badges in this preview are illustrative.')}</p><div class="goal-actions"><button autofocus>${l('Закрыть','Close')}</button></div></form>`;
+  dialog.onclose=()=>{dialog.remove();if(awardDialog===dialog)awardDialog=null;};$('pane-stats').append(dialog);dialog.showModal();};
+}
+window.addEventListener('treadmill-profile',()=>{if(awardDialog?.open)awardDialog.close();});
+function statsRows(archive){const out=[];for(const id of archive?.ids??[]){const m=archive.meta.get(id);if(!m||!historyOwner||m.profile?.id!==historyOwner||!m.start||!(m.duration_sec>=60))continue;const t=Date.parse(m.start);if(!Number.isFinite(t))continue;
  const z=Array.isArray(m.zone_sec)&&m.zone_sec.length===6?m.zone_sec:null,tr=Number.isFinite(m.trimp)?m.trimp:z?(z[1]+2*z[2]+3*z[3]+4*z[4]+5*z[5])/60:null;
  out.push({id,m,day:dayNum(dayKey(t)),km:+m.distance_km||0,min:m.duration_sec/60,z,tr});}
  return out.sort((a,b)=>a.day-b.day);}
@@ -666,18 +923,18 @@ function statsPeriod(per,today){const L=(a,o)=>new Date(a*864e5).toLocaleDateStr
   return {B,lo:B[0].a,plo:Date.UTC(y,mo-23,1)/864e5};}
  const len=per==='w'?1:7,n=per==='w'?7:4,lo=per==='w'?today-(today+3)%7:today-len*n+1,B=[];for(let i=0;i<n;i++){const a=lo+i*len;B.push({a,b:a+len-1,l:len===1?L(a,{weekday:'short'}):L(a,{day:'numeric',month:'short'})});}
  return {B,lo,plo:lo-len*n};}
-function renderStats(){const box=$('statsbox');if(!box)return;
+function renderStats(){const box=$('statsbox');if(!box)return;renderGoals();renderToday();renderAwards();
  if(!API||live.state!=='stopped'){box.innerHTML=`<p class="muted">${T('Статистика доступна, когда дорожка остановлена')}</p>`;statsKey='';return;}
- const R=statsRows(),today=dayNum(dayKey(Date.now())),span=R.length?today-R[0].day:0,yearOk=span>=42;if(statsPer==='y'&&!yearOk)statsPer='m';
- const total=(histIds??[]).length,have=(histIds??[]).filter(id=>histMeta.has(id)).length;
- const key=JSON.stringify([historyOwner,statsPer,R,have,total,statsBusy,statsNote,LANG(),TZO(),today]);if(key===statsKey)return;statsKey=key;
+ const archive=progressArchive(),R=statsRows(archive),today=dayNum(dayKey(Date.now())),span=R.length?today-R[0].day:0,yearOk=span>=42;if(statsPer==='y'&&!yearOk)statsPer='m';
+ const total=(histIds??[]).length,have=(histIds??[]).filter(id=>histMeta.has(id)).length,statsBusy=!archive&&histBusy,statsNote=!archive&&histRetryAt>Date.now()?'Архив недоступен':'';
+ const key=JSON.stringify([historyOwner,statsPer,archive?.rev,statsBusy?have:null,statsBusy?total:null,statsBusy,statsNote,LANG(),TZO(),today]);if(key===statsKey)return;statsKey=key;
  const nf=(v,d=0)=>v.toLocaleString(LOC(),{maximumFractionDigits:d,minimumFractionDigits:d}),sum=(a,f)=>a.reduce((s,r)=>s+f(r),0);
  const P=statsPeriod(statsPer,today),cur=R.filter(r=>r.day>=P.lo&&r.day<=today),prev=R.filter(r=>r.day>=P.plo&&r.day<(statsPer==='w'?P.plo+(today-P.lo+1):P.lo));
  const INFO={"Объём": "Сколько вы прошли за период: километры, число тренировок и общее время. Стрелка — сравнение с предыдущим таким же периодом.", "Нагрузка": "Баллы нагрузки: минуты в пульсовых зонах, умноженные на номер зоны (Z1 — ×1 … Z5 — ×5). Чем выше пульс и дольше тренировка, тем больше баллов; например, 30 минут в Z3 = 90 баллов. Нагрузка последних 7 дней сравнивается с вашей обычной за предыдущие 4 недели: рост более чем на 30% — повод для дня отдыха.", "Интенсивность": "Доля времени в лёгких (Z1–2), средних (Z3) и тяжёлых (Z4–5) зонах пульса. Обычно основа — лёгкие тренировки, тяжёлых не больше четверти.", "Форма": "Пульс на одном и том же ровном темпе и наклоне. Если со временем он снижается — вы стали тренированнее; растёт — усталость, жара или недосып.", "Регулярность": "Сколько недель подряд была хотя бы одна тренировка и в какие дни вы занимались."};const blk=(h,body)=>`<div class="stb"><h3>${T(h)}<button class="sti" aria-label="i">ⓘ</button></h3><div class="stinfo" hidden>${T(INFO[h])}</div><div class="stbody">${body}</div></div>`;
  const bars=(vals,labels,unit,color)=>{const mx=Math.max(...vals,1e-9);return `<div class="sbars${vals.length>8?' dense':''}">${vals.map((v,i)=>`<div class="sb" title="${esc(labels[i])}: ${nf(v,1)} ${esc(T(unit))}"><div class="sbc"><b style="height:${v>0?Math.max(4,v/mx*100):0}%;background:${color}"></b></div><small>${esc(labels[i])}</small></div>`).join('')}</div>`;};
  const bucket=f=>P.B.map(b=>sum(cur.filter(r=>r.day>=b.a&&r.day<=b.b),f)),labels=P.B.map(b=>b.l);
- let h=`<div class="sthead"><div class="seg" id="stseg">${[['w','Неделя'],['m','Месяц'],['y','Год']].map(([k,l])=>`<button data-p="${k}" class="${statsPer===k?'on':''}"${k==='y'&&!yearOk?` disabled title="${esc(T('Для года нужно хотя бы 6 недель истории'))}"`:''}>${T(l)}</button>`).join('')}</div><span class="muted">${statsBusy?T('Загружаю тренировки…')+' '+have+' / '+total:statsNote?T(statsNote):''}</span></div>`;
- if(!cur.length){box.innerHTML=h+`<p class="muted">${T(R.length||statsBusy?'За этот период тренировок нет':'Пока нет сохранённых тренировок')}</p>`;stBind(box);return;}
+ let h=`<div class="sthead"><h2>${LANG()==='en'?'Workout analytics':'Аналитика тренировок'}</h2><div class="seg" id="stseg">${[['w','Неделя'],['m','Месяц'],['y','Год']].map(([k,l])=>`<button data-p="${k}" class="${statsPer===k?'on':''}"${k==='y'&&!yearOk?` disabled title="${esc(T('Для года нужно хотя бы 6 недель истории'))}"`:''}>${T(l)}</button>`).join('')}</div><span class="muted">${statsBusy?T('Загружаю тренировки…')+' '+have+' / '+total:statsNote?T(statsNote):''}</span></div>`;
+ if(!cur.length){box.innerHTML=h+`<p class="muted">${!archive?(statsNote?'':goalText('Ждём историю выбранного профиля…','Waiting for the selected profile’s history…')):T(R.length?'За этот период тренировок нет':'Пока нет сохранённых тренировок')}</p>`;stBind(box);return;}
  const km=sum(cur,r=>r.km),mn=sum(cur,r=>r.min),pkm=sum(prev,r=>r.km),pw={w:'прошлой неделей',m:'предыдущими 4 неделями',y:'предыдущими 12 месяцами'}[statsPer];
  const dl=pkm>0?Math.round((km/pkm-1)*100):null,hh=Math.floor(mn/60),tm=hh?`${hh} ${T('ч')} ${Math.round(mn%60)} ${T('мин')}`:`${Math.round(mn)} ${T('мин')}`;
  let g='';
@@ -704,6 +961,7 @@ function renderStats(){const box=$('statsbox');if(!box)return;
  {const set=new Set(R.map(r=>Math.floor((r.day+3)/7))),cw=Math.floor((today+3)/7);let w=set.has(cw)?cw:cw-1,streak=0;while(set.has(w)){streak++;w--;}
   const days=new Map();for(const r of R)days.set(r.day,(days.get(r.day)||0)+r.min);const act=[...days.keys()].filter(d=>d>=P.lo&&d<=today).length,nd=today-P.lo+1;
   let hm='';if(statsPer!=='w'){const back=statsPer==='m'?27:364,st=today-back-((today-back+3)%7),cs=statsPer==='m'?22:13;hm=`<div class="hm" style="--cs:${cs}px">`;for(let d=st;d<=today+(6-((today+3)%7));d++){const mm=days.get(d)||0,fut=d>today;hm+=`<i style="${fut?'visibility:hidden':mm?`background:color-mix(in srgb,var(--accent) ${mm<20?35:mm<45?65:100}%,transparent)`:''}" title="${esc(new Date(d*864e5).toLocaleDateString(LOC(),{day:'numeric',month:'short',timeZone:'UTC'}))}${mm?': '+Math.round(mm)+' '+esc(T('мин')):''}"></i>`;}hm+='</div>';}
+  if(statsPer==='w'){const en=LANG()==='en',weeks=Array.from({length:8},(_,i)=>cw-7+i),date=w=>new Date((w*7-3)*864e5).toLocaleDateString(LOC(),{day:'numeric',month:'short',timeZone:'UTC'});hm=`<div class="stweeks"><div class="stweekcaption">${en?'Last 8 weeks':'Последние 8 недель'}</div><div class="stweekgrid">${weeks.map(w=>{const done=set.has(w),tip=date(w)+' · '+(done?(en?'Active':'Была тренировка'):(w===cw?(en?'Week in progress':'Неделя продолжается'):(en?'No workouts':'Нет тренировок')));return `<span class="${done?'done':''}${w===cw?' current':''}" title="${esc(tip)}" aria-label="${esc(tip)}">${done?'✓':'·'}</span>`;}).join('')}</div><div class="stweekfoot"><span>${date(weeks[0])}</span><span>${en?'This week':'Эта неделя'}</span></div></div>`;}
   g+=blk('Регулярность',`<div class="big">${streak}<small>${T('нед. подряд')}</small></div><p>${T('Дней с тренировкой')}: ${act} ${T('из')} ${nd}</p>${hm}`);}
  const oldYear=box.querySelector('.hm[data-year-owner]');
  const fromEnd=oldYear?.dataset.yearOwner===historyOwner&&oldYear.clientWidth
@@ -1260,6 +1518,6 @@ $('hnext').onclick=()=>{const ids=historyIds(),i=ids.indexOf(viewing);if(i>0)ope
 $('hall').onclick=e=>{e.stopPropagation();$('hdrop').hidden=!$('hdrop').hidden;hBar();};
 $('hdrop').onclick=e=>{if(e.target.closest('.hc')&&!e.target.closest('.del')&&!e.target.closest('.more')){$('hdrop').hidden=true;hBar();}e.stopPropagation();};
 $('hall').getRootNode().addEventListener('click',()=>{if(!$('hdrop').hidden){$('hdrop').hidden=true;hBar();}});
-if(API){restore();$('foot').textContent='Данные дорожки. График — с момента открытия страницы (полная запись — в Истории). Длительность и фазы — по текущим настройкам программы. Зоны — из Selected Data прошивки.';pull();draw();setInterval(()=>{pull();if(viewing&&live.state!=='stopped')viewing=null;rtBar();renderCards();strip();renderHist();trainMap();if(!histIds||!histComplete||view==='hist')loadHist();},1000);}
+if(API){restore();$('foot').textContent='Данные дорожки. График — с момента открытия страницы (полная запись — в Истории). Длительность и фазы — по текущим настройкам программы. Зоны — из Selected Data прошивки.';pull();draw();setInterval(()=>{pull();if(viewing&&live.state!=='stopped')viewing=null;rtBar();renderCards();strip();renderHist();trainMap();if(view==='hist'||view!=='stats'&&(!histIds||!histComplete))loadHist();},1000);}
 setInterval(()=>chart(),150);if(API)setInterval(pull,250);/* 24.10: pull 4×/s — a 1-s poll beat against the 1-s sensor ticks (a second skipped, the line jumped 2 s) */
 </script></body></html>

@@ -21,6 +21,7 @@ jobs:
         run: |
           for f in web-ui/*.js web-ui/demo/mock.js; do node --check "$f"; done
           node web-ui/fit.test.js
+          node --test web-ui/progress-today.test.cjs web-ui/progress-awards.test.cjs
           node --check web-ui/install/install.js
           python3 web-ui/install/test_build.py
 

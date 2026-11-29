@@ -65,6 +65,22 @@ const ConceptLive={api({controls,t}){
   presets:(()=>{const hc=typeof TreadmillHistory!=='undefined'?new TreadmillHistory.Client():null;return {
    async get(kind){const owner=window.treadmillHistoryOwner;if(!owner)throw Error("profile");const d=JSON.parse(await hc.request('/api/presets?kind='+kind,false));if(owner!==window.treadmillHistoryOwner)throw Error("owner_changed");if(!d||!Array.isArray(d.items))throw Error('presets');return d.items;},
    async save(kind,items,owner=window.treadmillHistoryOwner){if(!owner||owner!==window.treadmillHistoryOwner)throw Error("owner_changed");const r=await hc.fetcher('/api/presets?kind='+kind,{method:'POST',headers:{'Content-Type':'application/json','X-Library-Owner':owner},body:JSON.stringify({items})});if(!r.ok)throw Error('presetsSave');}};})(),
+  async achievements(owner){
+   if(!owner||owner!==window.treadmillHistoryOwner)throw Error('owner_changed');
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+   try{const r=await fetch('/api/achievements',{cache:'no-store',signal:controller.signal,headers:{'X-Library-Owner':owner}});
+    if(!r.ok)throw Error('achievements_unavailable');const result=await r.json();
+    if(owner!==window.treadmillHistoryOwner)throw Error('owner_changed');return result;
+   }finally{clearTimeout(timer);}
+  },
+  async goals(owner,item){
+   if(!owner||owner!==window.treadmillHistoryOwner)throw Error('owner_changed');
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+   try{const r=await fetch('/api/presets?kind=goals',{cache:'no-store',signal:controller.signal,method:item?'POST':'GET',headers:{'X-Library-Owner':owner,...(item?{'Content-Type':'application/json'}:{})},...(item?{body:JSON.stringify({items:[item]})}:{})});
+    if(owner!==window.treadmillHistoryOwner||!r.ok)throw Error('goals_unavailable');
+    const d=await r.json();if(owner!==window.treadmillHistoryOwner)throw Error('owner_changed');return d;
+   }finally{clearTimeout(timer);}
+  },
   history:(()=>{const hc=typeof TreadmillHistory!=='undefined'?new TreadmillHistory.Client():null,num=v=>v===''||v==null?null:(Number.isFinite(+v)?+v:null);
    const parse=text=>{const lines=text.trim().split(/\r?\n/),head=lines.shift().split(','),ix=k=>head.indexOf(k);const keep=['status','incline_level','incline_pct','target_zone'].map(ix),prev=[];/* compact CSV: empty = previous value */return lines.map(l=>{const c=l.split(',');for(const i of keep)if(i>=0){if(c[i]==='')c[i]=prev[i]??'';else prev[i]=c[i];}return c;}).filter(c=>c[ix('status')]!=='paused').map(c=>({t:num(c[ix('elapsed_s')])??num(c[ix('time_s')]),hr:(v=>v>0?v:null)(num(c[ix('heart_rate')])),spd:num(c[ix('speed_kmh')]),inc:num(c[ix('incline_level')])??num(c[ix('incline_pct')]),dist:num(c[ix('distance_km')]),cal:num(c[ix('calories')]),tz:num(c[ix('target_zone')]),tm:num(c[ix('time_s')])??num(c[ix('elapsed_s')])})).filter(r=>r.t!=null);};
    return {

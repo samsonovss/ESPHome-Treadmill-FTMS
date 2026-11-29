@@ -59,6 +59,7 @@ display:
                 break;
 
               case 1:   // speed — страница Speed
+                id(nx_training_hr_render).execute(true);
                 id(display_nextion).send_command_printf("speed.h_position.maxval=%d",  (int)id(treadmill_slider_max).state);
                 id(display_nextion).send_command_printf("speed.h_position.minval=%d",  (int)id(treadmill_slider_min).state);
                 id(display_nextion).send_command_printf("speed.h_position1.maxval=%d", (int)id(treadmill_slider_max).state);
@@ -233,6 +234,7 @@ interval:
           static bool user_dirty = true;
           if (id(current_page) != page) { page = id(current_page); hr_shown = pic_shown = -2; time_shown[0] = 0; user_dirty = true; }
           if (page == 19) id(nx_hr_render).execute();   // HR monitor picker (94-nextion-hr.yaml)
+          if (page == 1) id(nx_training_hr_render).execute(false);
           if (page != 0) return;
           auto *d = id(display_nextion);
           // Applied profile only; display changes do not switch users.
@@ -269,47 +271,35 @@ text_sensor:
     component_name: load.ver
     update_interval: 60s
 
-# Training page HR display. The common sensor updates current_zone first.
-sensor:
-  - id: !extend heart_rate_sensor
-    on_value:
+# Refresh on page entry even if the sensor stopped publishing on another page.
+script:
+  - id: nx_training_hr_render
+    parameters:
+      force: bool
+    then:
       - lambda: |-
-          static int last_heart_rate = -1;  // кэш текста
-          static int last_zone = -1;        // кэш зоны
-
-          if (isnan(x)) {
-            if (id(current_page) == 1) {
-              id(display_nextion).send_command_printf("p0.pic=%d;t0.txt=\"-\";t0.bco=%d", 7, 14792);
-              ESP_LOGI("Nextion", "BLE disconnected, reset HR display");
-            }
-            return;
+          if (id(current_page) != 1) return;
+          static int last_hr = -1, last_zone = -1;
+          static constexpr uint16_t pictures[] = {7, 2, 3, 4, 5, 6};
+          static constexpr uint16_t colors[] = {14792, 15487, 11744, 64992, 64294, 63688};
+          const float value = id(heart_rate_sensor).state;
+          const int hr = id(fit_smart).connected() && std::isfinite(value) && value >= 1 && value <= 65535
+              ? static_cast<int>(value) : 0;
+          const int z = id(current_zone);
+          const int zone = hr > 0 && z >= 1 && z <= 5 ? z : 0;
+          auto *d = id(display_nextion);
+          if (force || hr != last_hr) {
+            if (hr > 0) d->set_component_text_printf("t0", "%d", hr);
+            else d->set_component_text("t0", "-");
+            last_hr = hr;
+          }
+          if (force || zone != last_zone) {
+            d->send_command_printf("p0.pic=%u", static_cast<unsigned>(pictures[zone]));
+            d->send_command_printf("t0.bco=%u", static_cast<unsigned>(colors[zone]));
+            last_zone = zone;
           }
 
-          const int hr = (int)x;
-          const int heart_rate_zone = id(current_zone);
-
-          // обновляем текст пульса всегда при изменении
-          if (id(current_page) == 1 && hr != last_heart_rate) {
-            id(display_nextion).send_command_printf("t0.txt=\"%d\"", hr);
-            ESP_LOGI("Nextion", "Update HR text: %d", hr);
-            last_heart_rate = hr;
-          }
-
-          // картинка и фон — при смене зоны ИЛИ
-          if ((id(current_page) == 1) && heart_rate_zone != last_zone) {
-            uint16_t picture_ids[] = {7, 2, 3, 4, 5, 6};
-            uint16_t colors[]      = {14792, 15487, 11744, 64992, 64294, 63688};
-
-            uint16_t picture_id = picture_ids[heart_rate_zone];
-            uint16_t t0_bco     = colors[heart_rate_zone];
-
-            id(display_nextion).send_command_printf("p0.pic=%d", picture_id);
-            id(display_nextion).send_command_printf("t0.bco=%d", t0_bco);
-
-            ESP_LOGI("Nextion", "Update HR zone: %d", heart_rate_zone);
-            last_zone = heart_rate_zone;
-          }
-
+sensor:
   - id: !extend treadmill_speed_goal_sensor
     on_value:
       - lambda: |-

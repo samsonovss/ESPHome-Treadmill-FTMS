@@ -46,7 +46,7 @@ esphome:
   friendly_name: treadmill
   project:
     name: samsonovss.treadmill
-    version: "1.0.0-beta.15"
+    version: "1.0.0-beta.16"
   includes:
     - treadmill_dashboard.h
     - treadmill_display_output.h
@@ -54,7 +54,9 @@ esphome:
     - treadmill_storage.h
     - gzlite.h
     - recorder_core.h
+    - achievements_core.h
     - treadmill_recorder.h
+    - treadmill_achievements.h
     - treadmill_library_owner.h
     - treadmill_programs.h
     - treadmill_presets.h

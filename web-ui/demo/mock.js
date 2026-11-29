@@ -126,19 +126,48 @@ let jobN=0;const JOBS=new Map();
 // Demo profiles are browser-local; never contact or mutate a real device.
 let profiles=LS.get('profiles',null),profileRevision=1;
 const demoProfile=(id,name,gender)=>({id,name,gender,age:35,weight:gender==='Female'?62:78,hr_max_mode:'Formula',hr_max_manual:185,resting_heart_rate:60,hr_zone_method:'Karvonen'});
-if(!profiles?.items?.length)profiles={version:1,active:'p1',items:[demoProfile('p1','Алексей','Male'),demoProfile('p2','Мария','Female')]};
+if(!profiles?.items?.length)profiles={version:1,active:'p1',items:[demoProfile('p1','Алексей','Male'),demoProfile('p2','Мария','Female'),demoProfile('p3','Ирина','Female'),demoProfile('p4','Сергей','Male')]};
 const currentProfile=()=>profiles.items.find(x=>x.id===profiles.active);
 const profileStatus=()=>({...profiles,generation:1,revision:profileRevision,applied_revision:profileRevision,pending:false,locked:S.st!=='stopped',error:''});
 function applyProfile(){const a=currentProfile();for(const [id,v] of [['number/Age',a.age],['number/Weight',a.weight],['select/Gender',a.gender],['select/HR Max Mode',a.hr_max_mode],['number/HR Max Manual',a.hr_max_manual],['number/Resting Heart Rate',a.resting_heart_rate],['select/HR Zone Method',a.hr_zone_method]])set(id,v);pubZones();}
 applyProfile();
-let historyIndex=0;for(const w of W.values()){const a=profiles.items[historyIndex++%profiles.items.length];w.summary.profile={...w.summary.profile,id:a.id,name:a.name};}
+// Retain the published demo's original synthetic owner assignment for older fixtures.
+// Preview fixtures with explicit owners (including null) must remain untouched.
+if(!HISTORY.some(w=>Object.hasOwn(w.summary.profile||{},'id'))){let i=0;for(const w of W.values()){const a=profiles.items[i++%profiles.items.length];w.summary.profile={...w.summary.profile,id:a.id,name:a.name};}}
 const programStores=new Map([[profiles.active,PROG]]),routeStores=new Map([[profiles.active,ROUTES]]);
 function switchLibraries(){programStores.set(profiles.active,new Map(PROG));routeStores.set(profiles.active,new Map(ROUTES));}
 
 
+// Simulated persisted service; production display never computes or grants awards.
+const demoMilestones={distance:[5,25,50,100,250,500,1000],time:[30,120,600,1500,3000,6000,15000],weeks:[2,4,8,16,26,52]};
+const dayNum=k=>{const [y,m,d]=k.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5;};
+function achievementProgress(ids,meta,owner,now,tz){
+ const format=new Intl.DateTimeFormat('sv',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}),rows=[];
+ for(const id of new Set(ids)){const m=meta.get(id);if(m?.profile?.id!==owner||m.wall_time_valid===false)continue;
+  const time=Date.parse(m.start),km=+m.distance_km,secs=+m.duration_sec;if(!Number.isFinite(time)||time>now||!Number.isFinite(secs)||secs<=0)continue;
+  rows.push({time,km:Number.isFinite(km)&&km>0?km:0,secs});}
+ rows.sort((a,b)=>a.time-b.time);const found={},values={distance:0,time:0,weeks:0};let streak=0,lastWeek=null;
+ for(const r of rows){values.distance+=r.km;values.time+=r.secs/60;
+  if(r.secs>=60){const week=Math.floor((dayNum(format.format(r.time))+3)/7);
+   if(week!==lastWeek){streak=lastWeek!==null&&week===lastWeek+1?streak+1:1;lastWeek=week;values.weeks=Math.max(streak,values.weeks);}}
+  for(const [group,milestones] of Object.entries(demoMilestones))for(const value of milestones){const id=group+'-'+value;if(found[id]===undefined&&values[group]>=value-1e-10)found[id]=r.time;}
+ }
+ return {found,values};
+}
+function demoAwards(owner){
+ const rows=new Map([...W].filter(([id])=>!TRASH.has(id)).map(([id,w])=>[id,w.summary]));
+ const {found,values}=achievementProgress([...rows.keys()],rows,owner,Date.now(),Intl.DateTimeFormat().resolvedOptions().timeZone);
+ const key='awards.'+owner,old=LS.get(key,owner==='p1'?{'goals-day':Date.now()-43200000}:{}),earned={...found,...old};
+ if(JSON.stringify(old)!==JSON.stringify(earned))LS.set(key,earned);return {earned,values};
+}
+
 // --- HTTP: ESPHome REST + treadmill endpoints ---
 const J=(o,status=200)=>new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json'}}),T=(t,status=200,type='text/plain')=>new Response(t,{status,headers:{'Content-Type':type}});
 async function handle(method,u,body,headers={}){const p=decodeURIComponent(u.pathname),q=u.searchParams;
+ if(p==='/api/achievements'&&method==='GET'){
+  const owner=new Headers(headers).get('X-Library-Owner');
+  return owner===profiles.active&&S.st==='stopped'?J(demoAwards(owner)):J({error:'busy_or_owner_changed'},409);
+ }
  if(p==='/api/profiles'){
   if(method==='GET')return J(profileStatus());
   let d;try{d=JSON.parse(body);}catch{return J({error:'bad_json'},400);}
@@ -152,7 +181,7 @@ async function handle(method,u,body,headers={}){const p=decodeURIComponent(u.pat
  }
  if(method==='POST'&&/^\/api\/(presets|programs|routes)(?:\/|$)/.test(p)&&new Headers(headers).get('X-Library-Owner')!==profiles.active)return J({error:'owner_changed'},409);
  if(p==='/workouts/status')return J({state:S.st==='stopped'?'idle':'recording',recording:S.st!=='stopped',archive_available:true,error:'',total_bytes:7340032,used_bytes:180000+W.size*42000});
- if(p==='/workouts/list'||p==='/api/workouts/trash/list'){const tr=p!=='/workouts/list',desc=q.get('order')==='desc',ids=[...W.keys()].filter(i=>TRASH.has(i)===tr&&(!q.get('owner')||W.get(i).summary.profile?.id===q.get('owner'))).sort();if(desc)ids.reverse();const after=q.get('after')||'',lim=Math.min(2,+q.get('limit')||2),rest=ids.filter(i=>!after||(desc?i<after:i>after)),page=rest.slice(0,lim);
+ if(p==='/workouts/list'||p==='/api/workouts/trash/list'){await new Promise(resolve=>setTimeout(resolve,160));const tr=p!=='/workouts/list',desc=q.get('order')==='desc',ids=[...W.keys()].filter(i=>TRASH.has(i)===tr&&(!q.get('owner')||W.get(i).summary.profile?.id===q.get('owner'))).sort();if(desc)ids.reverse();const after=q.get('after')||'',lim=Math.min(2,+q.get('limit')||2),rest=ids.filter(i=>!after||(desc?i<after:i>after)),page=rest.slice(0,lim);
   return J({order:desc?'desc':'asc',items:page.map(id=>({id,summary_available:true,...(q.get('summaries')?{summary:W.get(id).summary}:{})})),next:rest.length>lim?page.at(-1):null});}
  if(p==='/workouts/file'){const id=q.get('id');if(!W.has(id)||TRASH.has(id))return J({error:'not_found'},404);return q.get('type')==='csv'?T(csv(id),200,'text/csv'):J(W.get(id).summary);}
  if(/^\/api\/workouts\/(trash|restore|purge)$/.test(p)&&method==='POST'){const op=p.split('/').pop(),id=q.get('id');if(!W.has(id))return J({error:'invalid_id'},404);if(op==='trash')TRASH.add(id);if(op==='restore')TRASH.delete(id);if(op==='purge'){W.delete(id);TRASH.delete(id);}
@@ -161,7 +190,16 @@ async function handle(method,u,body,headers={}){const p=decodeURIComponent(u.pat
  if(p==='/api/workouts/live'){const x=S.x,from=+q.get('from')||0,rows=x?x.rows.slice(from,from+300).map(r=>[r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9]]):[];
   return J({id:x?wid(nextId):null,active:!!x,program:x?x.cfg.program:'',start_epoch:x?Math.floor(x.start/1000):0,total:x?x.rows.length:0,from,columns:['elapsed_s','time_s','heart_rate','speed_kmh','incline_level','distance_km','calories','paused','zone','target_zone'],rows});}
  if(p==='/api/storage/scan')return J({state:'ready',used_bytes:180000+W.size*42000,total_bytes:7340032,file_count:W.size*2,file_bytes:W.size*42000});
- if(p==='/api/presets'){const k=q.get('kind');if(method==='POST'){try{LS.set('presets.'+profiles.active+'.'+k,JSON.parse(body).items);}catch{return J({error:'bad_json'},400);}return J({saved:true});}return J({items:LS.get('presets.'+profiles.active+'.'+k,[])});}
+ if(p==='/api/presets'){const k=q.get('kind');if(k==='goals'){
+  const owner=new Headers(headers).get('X-Library-Owner'),key='step3.goals.'+owner;
+  if(owner!==profiles.active||S.st!=='stopped')return J({error:'busy_or_owner_changed'},409);
+  const baseline=owner!=='p2'&&['p1','p3','p4'].includes(owner)?[{name:'goals-v1',mask:31,values:[3000,15000,60000,25,150]}]:[];
+  if(method==='GET')return J({items:LS.get(key,baseline)});
+  let items;try{items=JSON.parse(body).items;}catch{return J({error:'bad_json'},400);}
+  const g=items?.[0];if(items?.length!==1||g?.name!=='goals-v1'||!Number.isInteger(g.mask)||g.mask<0||g.mask>31||g.values?.length!==5||!g.values.every((v,i)=>Number.isInteger(v)&&v>=1&&v<=[30000,210000,930000,1440,10080][i]))return J({error:'invalid_goals'},400);
+  await new Promise(r=>setTimeout(r,450));if(owner!==profiles.active||S.st!=='stopped')return J({error:'busy_or_owner_changed'},409);
+  LS.set(key,items);return J({saved:true});
+ }if(method==='POST'){try{LS.set('presets.'+profiles.active+'.'+k,JSON.parse(body).items);}catch{return J({error:'bad_json'},400);}return J({saved:true});}return J({items:LS.get('presets.'+profiles.active+'.'+k,[])});}
  if(p==='/api/programs/list')return J({items:[...PROG.keys()].map(id=>({id}))});
  if(p==='/api/programs/file')return PROG.has(q.get('id'))?J(PROG.get(q.get('id'))):J({error:'program_not_found'},404);
  if(p==='/api/programs/delete'){PROG.delete(q.get('id'));set('sensor/Programs Revision',num('sensor/Programs Revision')+1);return J({deleted:true});}

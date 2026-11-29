@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.0.0-beta.16 (display 1.0.5)
+
+- Expand Progress with per-profile goals, five analytics cards and daily suggestions that account for recovery. Display distance to one decimal place and active time in whole minutes.
+- Keep confirmed Progress cards visible and refresh on opening, profile changes and workout completion instead of periodic polling.
+- Save goals and achievement ledgers on the treadmill. Award 23 milestones from saved workouts without an open browser; deleting old workouts does not remove earned badges.
+
+- Clear stale heart rate and zone colors on the Nextion workout page when the monitor is disconnected, including when returning from another page.
+
 ## 1.0.0-beta.15 (display 1.0.5)
 
 - Enable one-click GitHub updates for no-display builds via a separate OTA manifest. Existing Nextion builds keep their original update feed.

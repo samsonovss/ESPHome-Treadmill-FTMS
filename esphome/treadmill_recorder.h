@@ -111,6 +111,7 @@ inline void live_push(const Snapshot &s){
 #include "treadmill_programs.h"
 #include "treadmill_presets.h"
 #include "treadmill_profiles.h"
+#include "treadmill_achievements.h"
 namespace treadmill_recorder {
 // Fail closed for absent, malformed, oversized, or unassigned summaries. FsLease required.
 inline bool summary_owned(const std::string &wid,const std::string &owner){
@@ -146,10 +147,16 @@ inline bool assign_owner(const Event &e){
 inline void worker(void *) {
   if(!treadmill_storage::mounted||!engine.initialize()){fault=1;io_busy=false;vTaskDelete(nullptr);return;}
   latest_id=uint32_t(std::min(engine.sequence,uint64_t(UINT32_MAX)));initialized=true;healthy=engine.error.empty();if(!healthy)fault=engine.error=="storage_full"?5:2;capacity();io_busy=false;
-  Event e{};for(;;){if(xQueueReceive(queue,&e,pdMS_TO_TICKS(1000))!=pdTRUE){
+  TickType_t idle_wait=pdMS_TO_TICKS(1000);
+  Event e{};for(;;){if(xQueueReceive(queue,&e,idle_wait)!=pdTRUE){
+      idle_wait=pdMS_TO_TICKS(1000);
       if(!healthy&&engine.active){while(fs_lock.test_and_set())vTaskDelay(pdMS_TO_TICKS(1));engine.finish(engine.previous,true);io_busy=false;recording=false;fs_lock.clear();}
       else if(!compress_id.empty()&&!recording&&!engine.active&&!control_busy&&!mutation_pending&&uxQueueMessagesWaiting(queue)==0&&!fs_lock.test_and_set()){
         io_busy=true;struct stat st{};if(stat(engine.path(compress_id,"csv").c_str(),&st)==0&&stat(engine.path(compress_id,"json").c_str(),&st)==0)compress_file(compress_id);compress_id.clear();capacity();io_busy=false;fs_lock.clear();}
+      else if(!recording&&!engine.active&&!control_busy&&!mutation_pending){
+        FsLease lease;
+        if(lease.owned&&rewards::wants_scan()){rewards::step();idle_wait=1;}
+      }
       continue;
     }io_busy=true;
     if(e.kind>=4){
@@ -159,24 +166,38 @@ inline void worker(void *) {
       if(control_busy||recording||engine.active||uxQueueMessagesWaiting(queue)>0)job_error="workout_active_or_finalizing";
       else if(e.kind==6){ok=plan_write();plan_payload.clear();}
       else if(e.kind==9){ok=assign_owner(e);job_error=ok?"":"assignment_failed_or_already_owned";}
-      else if(e.kind==7){ok=engine.purge(e.id);job_error=ok?"":engine.error;}
+      else if(e.kind==7){const auto trash=engine.trash_state(e.id);
+        if(rewards::archive_safe(e.id,trash=='T',job_error)){ok=engine.purge(e.id);job_error=ok?"":engine.error;}}
       else if(e.kind==8){scan_state=2;ok=scan_run();scan_state=ok?3:4;}
-      else {ok=engine.move_selected(e.id,e.kind==5);job_error=ok?"":engine.error;}
+      else if(rewards::archive_safe(e.id,e.kind==5,job_error)){ok=engine.move_selected(e.id,e.kind==5);job_error=ok?"":engine.error;}
       if(ok&&(e.kind==4||e.kind==5||e.kind==7||e.kind==9))++archive_revision;
       job_state=ok?3:4;capacity();mutation_pending=false;
       io_busy=engine.active||uxQueueMessagesWaiting(queue)>0;fs_lock.clear();continue;
     }
     while(fs_lock.test_and_set())vTaskDelay(pdMS_TO_TICKS(1));
     const unsigned before=engine.samples;const bool was_active=engine.active;
-    bool ok=e.kind==1?engine.start(e.s):(e.kind==3?engine.finish(e.s,fault.load()==3):(!engine.active||engine.sample(e.s)));
+    const bool interrupted=fault.load()==3;
+    const int minimum=min_save_sec.load();
+    bool too_short=false; rewards::Goals goals;
+    bool ok=e.kind==1?engine.start(e.s):(e.kind==3?engine.finish_with(e.s,interrupted,[&]{
+      too_short=minimum>0&&std::isfinite(engine.timer)&&engine.timer<minimum;
+      if(!too_short&&!interrupted&&engine.profile_id[0])goals=rewards::current_goals(engine.profile_id);
+      return rewards::journal(!too_short&&!interrupted,goals);
+    }):(!engine.active||engine.sample(e.s)));
     if(ok&&e.kind==1&&engine.active&&!was_active){std::lock_guard<std::mutex> g(live_mutex);live_rows.clear();live_rows.reserve(3600);live_id=engine.id;snprintf(live_owner_id,sizeof live_owner_id,"%s",engine.profile_id);snprintf(live_owner_name,sizeof live_owner_name,"%s",engine.profile_name);memcpy(live_program,engine.program,sizeof live_program);live_start_epoch=engine.start_epoch;live_active=true;}
     if(ok&&engine.samples!=before)live_push(e.s);
     if(e.kind==3||!engine.active){std::lock_guard<std::mutex> g(live_mutex);live_active=false;}
-    if(ok&&e.kind==3){compress_id=engine.id;++archive_revision;}
-    if(ok&&e.kind==3&&!engine.active){int lim=min_save_sec.load();std::string fid=engine.id;
-      if(lim>0&&std::isfinite(engine.timer)&&engine.timer<lim){
-        bool gone=engine.purge(fid);
-        ESP_LOGI("recorder","Workout %s: %.0f s < %d s -> %s",fid.c_str(),engine.timer,lim,gone?"not saved":"delete failed");}}
+    if(ok&&e.kind==3&&was_active){
+      ++archive_revision;
+      if(too_short){
+        bool gone=engine.purge(engine.id);
+        ESP_LOGI("recorder","Workout %s: %.0f s < %d s -> %s",engine.id.c_str(),engine.timer,minimum,gone?"not saved":"delete failed");
+      }else{
+        compress_id=engine.id;
+        if(!interrupted)rewards::saved(engine.profile_id,uint32_t(engine.sequence),
+            rewards::workout(engine.distance,engine.timer,engine.start_epoch,engine.end_epoch,engine.wall_valid,goals));
+      }
+    }
     latest_id=uint32_t(std::min(engine.sequence,uint64_t(UINT32_MAX)));if(e.kind==3||!ok)capacity();if(!ok){fault=engine.error=="storage_full"?5:2;healthy=false;recording=false;}io_busy=engine.active||uxQueueMessagesWaiting(queue)>0;fs_lock.clear();
   }
 }
@@ -195,7 +216,7 @@ class Handler: public AsyncWebHandler {
   bool canHandle(AsyncWebServerRequest *r) const override {
     std::unique_ptr<char[]> b(new (std::nothrow) char[AsyncWebServerRequest::URL_BUF_SIZE]);if(!b)return false;
     auto u=r->url_to(std::span<char,AsyncWebServerRequest::URL_BUF_SIZE>(b.get(),AsyncWebServerRequest::URL_BUF_SIZE));
-    return (r->method()==HTTP_GET&&(u=="/workouts/status"||u=="/workouts/list"||u=="/workouts/file"||u=="/api/workouts/job"||u=="/api/workouts/trash/list"||u=="/api/workouts/live"||u=="/api/storage/scan")) ||
+    return (r->method()==HTTP_GET&&(u=="/workouts/status"||u=="/workouts/list"||u=="/workouts/file"||u=="/api/workouts/job"||u=="/api/workouts/trash/list"||u=="/api/workouts/live"||u=="/api/storage/scan"||u=="/api/achievements")) ||
       (r->method()==HTTP_POST&&(u=="/api/workouts/trash"||u=="/api/workouts/restore"||u=="/api/workouts/purge"||u=="/api/workouts/assign"||u=="/api/storage/scan"));
   }
   void send(AsyncWebServerRequest *r,int code,const std::string &s){auto *res=r->beginResponse(code,"application/json",s);res->addHeader("Cache-Control","no-store");res->addHeader("X-Content-Type-Options","nosniff");r->send(res);}
@@ -247,6 +268,16 @@ class Handler: public AsyncWebHandler {
     }
     FsLease lease;
     if(!lease.owned){send(r,409,"{\"error\":\"archive_busy\"}");return;}
+    if(u=="/api/achievements"){
+      if(!initialized||!treadmill_storage::mounted||fault.load()==4){send(r,503,"{\"error\":\"achievements_unavailable\"}");return;}
+      if(!library_expected(r)){send(r,409,"{\"error\":\"owner_changed\"}");return;}
+      const auto owner=treadmill_profiles::library_owner();
+      if(rewards::failed_owner==owner){send(r,503,"{\"error\":\"achievements_unavailable\"}");return;}
+      if(rewards::ready_owner!=owner){send(r,202,"{\"state\":\"pending\"}");return;}
+      auto s=std::unique_ptr<rewards::Ledger>(new(std::nothrow) rewards::Ledger);
+      if(!s||rewards::load(owner,*s)!=rewards::Read::ready){send(r,503,"{\"error\":\"achievements_unavailable\"}");return;}
+      send(r,200,rewards::response(*s));return;
+    }
     if(u=="/api/workouts/job"){
       auto j=param(r,"job");bool digits=!j.empty()&&j.size()<=10;for(char c:j)digits=digits&&c>='0'&&c<='9';
       if(!digits){send(r,400,"{\"error\":\"invalid_job\"}");return;}

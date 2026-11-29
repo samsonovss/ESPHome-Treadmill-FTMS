@@ -9,14 +9,23 @@ inline std::atomic<uint32_t> presets_rev{0};
 inline std::string preset_dir(){return library_dir("presets");}
 inline const char *preset_kind(const char *uri){
  const char *q=strchr(uri,'?');if(!q||strncmp(q+1,"kind=",5)!=0)return nullptr;q+=6;
- for(const char *k:{"pulse","hiit","fartlek"})if(strcmp(q,k)==0)return k;
+ for(const char *k:{"pulse","hiit","fartlek","goals"})if(strcmp(q,k)==0)return k;
  return nullptr;
 }
-inline bool preset_validate(const std::string &body){
+inline bool preset_validate(const std::string &body,bool goals=false){
  if(body.empty()||body.size()>8192)return false;
  return esphome::json::parse_json(body,[&](JsonObject root)->bool{
   if(root.size()!=1||!root["items"].is<JsonArray>())return false;
   JsonArray items=root["items"];if(items.size()>24)return false;
+  if(goals){
+   if(items.size()!=1||!items[0].is<JsonObject>())return false;
+   JsonObject o=items[0].as<JsonObject>();
+   if(o.size()!=3||!o["name"].is<const char *>()||strcmp(o["name"].as<const char *>(),"goals-v1")||!o["mask"].is<int>()||!o["values"].is<JsonArray>())return false;
+   const int mask=o["mask"].as<int>(),maxima[]={30000,210000,930000,1440,10080};
+   JsonArray values=o["values"];if(mask<0||mask>31||values.size()!=5)return false;
+   for(size_t i=0;i<5;++i)if(!values[i].is<int>()||values[i].as<int>()<1||values[i].as<int>()>maxima[i])return false;
+   return true;
+  }
   for(JsonObject it:items){
    if(it.isNull()||!it["name"].is<const char *>())return false;
    std::string n=it["name"].as<std::string>();if(n.empty()||n.size()>60)return false;
@@ -46,6 +55,8 @@ class PresetHandler:public AsyncWebHandler {
   if(!kind){body_.clear();body_valid_=false;reply(r,400,"{\"error\":\"invalid_kind\"}");return;}
   FsLease lease;if(!lease.owned||busy()){body_.clear();body_valid_=false;reply(r,409,"{\"error\":\"workout_active_or_finalizing\"}");return;}
   if(!initialized||!treadmill_storage::mounted){body_.clear();body_valid_=false;reply(r,503,"{\"error\":\"storage_not_ready\"}");return;}
+  const bool goals=strcmp(kind,"goals")==0;
+  if(goals&&!library_expected(r)){body_.clear();body_valid_=false;reply(r,409,"{\"error\":\"owner_changed\"}");return;}
   if(!library_prepare("presets")){reply(r,503,"{\"error\":\"library_not_ready\"}");return;}
   if(r->method()==HTTP_POST&&!library_expected(r)){reply(r,409,"{\"error\":\"owner_changed\"}");return;}
   const std::string dir=preset_dir(),path=dir+"/"+kind+".json",tmp=path+".tmp";
@@ -57,14 +68,14 @@ class PresetHandler:public AsyncWebHandler {
    if(!ok){reply(r,500,"{\"error\":\"preset_read_failed\"}");return;}reply(r,200,out);return;
   }
   auto ct=r->get_header("Content-Type");
-  if(!ct.has_value()||ct.value()!="application/json"||!body_valid_||body_request_!=raw||body_.size()!=r->contentLength()||!preset_validate(body_)){body_.clear();body_valid_=false;reply(r,400,"{\"error\":\"invalid_presets\"}");return;}
+  if(!ct.has_value()||ct.value()!="application/json"||!body_valid_||body_request_!=raw||body_.size()!=r->contentLength()||!preset_validate(body_,goals)){body_.clear();body_valid_=false;reply(r,400,"{\"error\":\"invalid_presets\"}");return;}
   std::string payload=std::move(body_);body_.clear();body_valid_=false;
   if(mkdir(dir.c_str(),0700)!=0&&errno!=EEXIST){reply(r,500,"{\"error\":\"preset_directory_failed\"}");return;}
   FILE *f=fopen(tmp.c_str(),"wb");if(!f){reply(r,500,"{\"error\":\"preset_open_failed_or_full\"}");return;}
   bool ok=fwrite(payload.data(),1,payload.size(),f)==payload.size();if(fflush(f)!=0)ok=false;if(fsync(fileno(f))!=0)ok=false;if(fclose(f)!=0)ok=false;
   if(!ok){unlink(tmp.c_str());reply(r,500,"{\"error\":\"preset_write_failed_or_full\"}");return;}
   if(rename(tmp.c_str(),path.c_str())!=0){unlink(tmp.c_str());reply(r,500,"{\"error\":\"preset_commit_failed\"}");return;}
-  ++presets_rev;reply(r,200,"{\"saved\":true}");
+  if(!goals)++presets_rev;reply(r,200,"{\"saved\":true}");
  }
 };
 inline PresetHandler preset_handler;
