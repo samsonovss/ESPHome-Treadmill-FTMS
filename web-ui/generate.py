@@ -10,20 +10,43 @@ subprocess.run(['node',str(p.parent/'tools/nextion-history/generate-builtins.cjs
 # 17.10: built-in routes removed from the firmware — the page only knows routes saved on the treadmill
 map_profiles = {'options':['None'],'routes':{}}
 html = (p/'index.html').read_text()
-locales = {lang:json.loads((p/'locales'/f'{lang}.json').read_text()) for lang in ['ru','en']}
+preview_locales = {file.stem:json.loads(file.read_text()) for file in sorted((p/'locales').glob('*.json'))}
+for code, catalog in preview_locales.items():
+    if catalog.get('lang') != code or catalog.get('dir') not in ('ltr', 'rtl') or type(catalog.get('preview')) is not bool:
+        raise ValueError(f'Invalid language catalog: {code}')
+locales = {key:value for key,value in preview_locales.items() if not value['preview']}
+source_keys = locales['ru']['messages'].keys()
+demo_locales = {key:{**value, 'preview': False} for key,value in preview_locales.items()
+                if value.get('listed',True) and value['messages'].keys() == source_keys}
+for code, catalog in locales.items():
+    if catalog['messages'].keys() != locales['en']['messages'].keys():
+        raise ValueError(f'Cannot ship an incomplete language catalog: {code}')
 import re
+def embed_locales(catalogs):
+    keys = list(source_keys)  # Keep the canonical order used for legacy fragment matching.
+    pack = {code:{**catalog, 'messages':[catalog['messages'][key] for key in keys]}
+            for code,catalog in catalogs.items()}
+    data = json.dumps([keys,pack],ensure_ascii=False,separators=(',',':')).replace('<', '\\u003c')
+    return ('const LOCALES = (([keys, catalogs]) => {\n'
+            '  for (const catalog of Object.values(catalogs)) {\n'
+            '    const texts = catalog.messages;\n'
+            '    catalog.messages = Object.fromEntries(keys.map((key, i) => [key, texts[i]]));\n'
+            '  }\n'
+            '  return catalogs;\n'
+            '})('+data+');\n'+(p/'i18n.js').read_text())
+locales_js=embed_locales(locales)
 _c=(p/'preview'/'concept'/'index.html').read_text()
 _css=re.sub(r'(?<![\w.#-])body\{',':host{display:block;',re.sub(r'(?<![\w.#-]):root\{',':host{',re.search(r'<style>(.*?)</style>',_c,re.S).group(1)))
 _body=re.search(r'<body>(.*?)<script>',_c,re.S).group(1)
 _js=re.search(r'<script>(.*?)</script>',_c,re.S).group(1).replace("'use strict';",'').replace('document.getElementById(id)','__root.getElementById(id)').replace('document.documentElement','__host')
 concept_js='// Concept training page (preview/concept/index.html), embedded 1:1 in a shadow root. DEMO data only.\nconst ConceptPage={mount(host,__api){const __root=host.attachShadow({mode:"open"}),__host=host;__root.innerHTML="<style>"+'+json.dumps(_css)+'+"</style>"+'+json.dumps(_body)+';\n'+_js+'\n}};\n'
 for marker, body in [('STYLE',(p/'style.css').read_text()),
-                     ('LOCALES','const LOCALES = '+json.dumps(locales,ensure_ascii=False,separators=(',',':'))+';'),
+                     ('LOCALES',locales_js),
                      ('THEME',(p/'theme.js').read_text()),
                      ('CONTROLS',(p/'diag.js').read_text()+'\n'+(p/'controls.js').read_text()),
                      ('DATA','const MAP_PROFILES = '+json.dumps(map_profiles,ensure_ascii=False,separators=(',',':'))+';\n'+(p/'fit.js').read_text()+'\n'+(p/'history.js').read_text()),
                      ('PAGE',(p/'routes-lib.js').read_text()+'\n'+(p/'routes-map.js').read_text()+'\n'+concept_js+'\n'+(p/'concept-live.js').read_text()),
-                     ('APP',(p/'profiles.js').read_text()+'\n'+(p/'settings.js').read_text()+'\n'+(p/'app.js').read_text())]:
+                     ('APP',(p/'profiles.js').read_text()+'\n'+(p/'settings.js').read_text()+'\n'+(p/'language-menu.js').read_text()+'\n'+(p/'app.js').read_text())]:
     assert html.count('/*'+marker+'*/') == 1
     html = html.replace('/*'+marker+'*/', body)
 assert ')TREADUI"' not in html
@@ -102,8 +125,13 @@ _core=p.parent/'esphome'/'packages'/'00-core.yaml'
 _ver=re.search(r'version:\s*"([^"]+)"',_core.read_text()).group(1) if _core.exists() else 'demo'
 _mock=(p/'demo'/'mock.js').read_text().replace('/*DEMO_ENTITIES*/[]',(p/'demo'/'entities.json').read_text().strip()).replace("/*DEMO_VERSION*/''",json.dumps(_ver)).replace('/*DEMO_HISTORY*/[]',(p/'demo'/'history.json').read_text().strip()).replace('/*DEMO_ROUTES*/{}',(p/'demo'/'routes.json').read_text().strip())
 assert html.count('<head>')==1 and '</script' not in _mock
-(p/'generated/demo.html').write_text(html.replace('<head>','<head><script>'+_mock+'</script>',1))
+assert html.count(locales_js)==1
+demo=html.replace(locales_js,embed_locales(demo_locales),1).replace('<head>','<head><script>'+_mock+'</script>',1)
+(p/'generated/demo.html').write_text(demo)
+(p/'generated/language-preview.html').write_text(demo)
 (p/'generated/index.html').write_text(html)
+# Standalone concept preview also receives the catalogs; the source is a template.
+(p/'generated/concept.html').write_text(_c.replace('<script>','<script>'+locales_js+'</script><script>',1))
 # The firmware includes the header from esphome/ (next to treadmill.yaml) in the repository; elsewhere it stays in generated/.
 out = p.parent/'esphome' if (p.parent/'esphome'/'packages').is_dir() else p/'generated'
 (out/'treadmill_dashboard.h').write_text(header)

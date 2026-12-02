@@ -2,6 +2,7 @@
 // Leaflet map of the route library + route editor (draw via BRouter / import GPX).
 // Leaflet and OSM tiles come from the internet; without it the list still works.
 const RoutesMap=(()=>{
+ const rt=(key,...args)=>UIStrings.text(RoutesLib.lang(),key,...args);
  const LJS='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',LCSS='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
  let lp=null;
  // Leaflet paints SVG attributes, which can't hold var(): resolve theme colours right before each path is styled.
@@ -9,7 +10,7 @@ const RoutesMap=(()=>{
  function leaflet(root){
   if(root&&!root.querySelector?.('link[data-leaflet]')){const l=document.createElement('link');l.rel='stylesheet';l.href=LCSS;l.integrity='sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';l.crossOrigin='';l.dataset.leaflet='';(root.head??root).append(l);}
   if(window.L)return Promise.resolve(themed(window.L));
-  return lp??=new Promise((ok,bad)=>{const s=document.createElement('script');s.src=LJS;s.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';s.crossOrigin='';s.onload=()=>ok(themed(window.L));s.onerror=()=>{lp=null;bad(Error('Карта недоступна — нет интернета'));};document.head.append(s);});
+  return lp??=new Promise((ok,bad)=>{const s=document.createElement('script');s.src=LJS;s.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';s.crossOrigin='';s.onload=()=>ok(themed(window.L));s.onerror=()=>{lp=null;bad(Error(rt('routes.error.mapOffline')));};document.head.append(s);});
  }
  const tiles=L=>L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
  const css=(el,k)=>getComputedStyle(el).getPropertyValue(k).trim()||'var(--blue-65)';
@@ -24,17 +25,17 @@ const RoutesMap=(()=>{
  const zwWorldOf=r=>{const p=r?.geom?.[0];if(!p)return null;for(const [k,[b,img]]of Object.entries(ZWW)){const la=[b[0][0],b[1][0]],lo=[b[0][1],b[1][1]];if(p[0]<=Math.max(...la)&&p[0]>=Math.min(...la)&&p[1]<=Math.max(...lo)&&p[1]>=Math.min(...lo))return {k,b,img:ZWIMG+img};}return null;};
  let zwMapOn=(()=>{try{return localStorage.getItem('tm.routes.zwmap')!=='0';}catch{return true;}})();
  const setZwMap=v=>{zwMapOn=v;try{localStorage.setItem('tm.routes.zwmap',v?'1':'0');}catch{}};
- // Climb labels (▲ 2.3% · 600 м) on the map: on by default, switch remembered in this browser.
+ // Climb labels on the map: on by default, switch remembered in this browser.
  let climbsOn=(()=>{try{return localStorage.getItem('tm.routes.climbs')!=='0';}catch{return true;}})();
  const setClimbs=v=>{climbsOn=v;try{localStorage.setItem('tm.routes.climbs',v?'1':'0');}catch{}};
  const bin=(l,max)=>l<=0?0:l>=max?4:Math.min(3,Math.ceil(l/max*3));
  function gradeLayers(L,map,r,{onHover,onPick}={}){const RL=RoutesLib,c=RL.cal(),p=r.points,out=[];if(!r.geom||!p?.length)return out;
   const casing=L.polyline(r.geom.map(q=>[q[0],q[1]]),{color:'var(--bg)',weight:10,opacity:.55}).addTo(map);out.push(casing);if(onPick)casing.on('click',onPick);
   for(let i=0;i<p.length;i++){const a=p[i][0],b=i+1<p.length?p[i+1][0]:r.endKm,l=p[i][1];if(b-a<1e-6)continue;
-   const seg=L.polyline(RL.slice(r,a,b),{color:GC[bin(l,c.max)],weight:6,opacity:1}).addTo(map);seg.bindTooltip(`ур. ${l} ≈ ${RL.levelPct(l).toFixed(1)}% · ${a.toFixed(2)}–${b.toFixed(2)} км`,{sticky:true});
+   const seg=L.polyline(RL.slice(r,a,b),{color:GC[bin(l,c.max)],weight:6,opacity:1}).addTo(map);seg.bindTooltip(rt('routes.map.segment',l,RL.levelPct(l).toFixed(1),a.toFixed(2),b.toFixed(2)),{sticky:true});
    if(onHover){seg.on('mousemove',e=>onHover(RL.kmNear(r,e.latlng.lat,e.latlng.lng)));seg.on('mouseout',()=>onHover(null));}if(onPick)seg.on('click',onPick);out.push(seg);}
   out.push(...decorations(L,map,r));
-  if(climbsOn)for(const cl of RL.climbs(r)){const ll=RL.pointAt(r,cl.a);out.push(L.marker(ll,{interactive:false,icon:L.divIcon({className:'rm-climb',html:`<span>▲ ${cl.avg.toFixed(1)}% · ${Math.round((cl.b-cl.a)*1000)} м</span>`,iconSize:null})}).addTo(map));}
+  if(climbsOn)for(const cl of RL.climbs(r)){const ll=RL.pointAt(r,cl.a);out.push(L.marker(ll,{interactive:false,icon:L.divIcon({className:'rm-climb',html:`<span>${rt('routes.map.climb',cl.avg.toFixed(1),Math.round((cl.b-cl.a)*1000))}</span>`,iconSize:null})}).addTo(map));}
   return out;}
  // Start/finish pins and direction arrows along the route.
  const PIN=(c,glyph)=>`<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 39C15 39 2 23 2 14a13 13 0 0 1 26 0c0 9-13 25-13 25z" fill="${Theme.resolve(c)}" style="stroke:var(--ink)" stroke-width="2"/>${glyph}</svg>`;
@@ -46,40 +47,41 @@ const RoutesMap=(()=>{
   const step=end>12?1:end>6?0.5:end>2?0.3:0.15;
   for(let k=step;k<end-step*0.4;k+=step){const p=RL.pointAt(r,k),q=RL.pointAt(r,Math.min(end,k+0.02));if(!p||!q)continue;const ang=Math.atan2((q[1]-p[1])*Math.cos(p[0]*Math.PI/180),q[0]-p[0])*180/Math.PI;
    out.push(L.marker(p,{interactive:false,keyboard:false,icon:L.divIcon({className:'rm-arrow',html:`<i style="transform:rotate(${ang.toFixed(0)}deg)"></i>`,iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map));}
-  if(loop)out.push(L.marker(a,{interactive:false,keyboard:false,zIndexOffset:1000,title:'Старт / финиш',icon:icon(PIN('var(--z2)',FLAG),'loop')}).addTo(map));
-  else out.push(L.marker(b,{interactive:false,keyboard:false,zIndexOffset:900,title:'Финиш',icon:icon(PIN('var(--red-57)',STOP))}).addTo(map),L.marker(a,{interactive:false,keyboard:false,zIndexOffset:1000,title:'Старт',icon:icon(PIN('var(--z2)',PLAY))}).addTo(map));
+  if(loop)out.push(L.marker(a,{interactive:false,keyboard:false,zIndexOffset:1000,title:rt('routes.map.loop'),icon:icon(PIN('var(--z2)',FLAG),'loop')}).addTo(map));
+  else out.push(L.marker(b,{interactive:false,keyboard:false,zIndexOffset:900,title:rt('routes.map.finish'),icon:icon(PIN('var(--red-57)',STOP))}).addTo(map),L.marker(a,{interactive:false,keyboard:false,zIndexOffset:1000,title:rt('routes.map.start'),icon:icon(PIN('var(--z2)',PLAY))}).addTo(map));
   return out;}
  // Quality + detail badge (custom routes): coloured dot = track quality, number = segment length in use.
- const SM={10:'±20 м',25:'±20 м',40:'±40 м',50:'±60 м'},smName=d=>SM[d]??'±60 м';
- function qBadge(q,detail){const d=smName(detail),tip=`Разрешение маршрута ${d}: бугры короче этого сглажены. Меньше — точнее рельеф, но наклон резче`;if(!q)return `<span class="qb ${detail===10?'q-excellent':'q-none'}" title="${tip}">● ${d}</span>`;
-  const R={excellent:'отличное',good:'хорошее',rough:'грубое'}[q.rating]??'—',src=q.src==='file'?(q.noise<=0.3?'высота гладкая (барометр)':'высота дрожит (GPS)'):q.src==='dem'?'высоты из карты рельефа':'нарисован на карте';
-  return `<span class="qb q-${q.rating}" title="Трек: ${R} · ${src}${q.spacing?` · точки каждые ~${q.spacing<10?q.spacing.toFixed(1):Math.round(q.spacing)} м`:''} · ${tip}">● ${d}</span>`;}
+ const SM={10:20,25:20,40:40,50:60},smName=d=>rt('routes.detail',SM[d]??60);
+ function qBadge(q,detail){const d=smName(detail),tip=rt('routes.quality.resolution',d);if(!q)return `<span class="qb ${detail===10?'q-excellent':'q-none'}" title="${tip}">● ${d}</span>`;
+  const R={excellent:rt('routes.quality.excellent'),good:rt('routes.quality.good'),rough:rt('routes.quality.rough')}[q.rating]??rt('routes.quality.unknown'),src=q.src==='file'?(q.noise<=0.3?rt('routes.quality.barometer'):rt('routes.quality.gps')):q.src==='dem'?rt('routes.quality.terrain'):rt('routes.quality.drawn');
+  return `<span class="qb q-${q.rating}" title="${rt('routes.quality.badge',R,src,q.spacing?rt('routes.quality.spacing',q.spacing<10?q.spacing.toFixed(1):Math.round(q.spacing)):'',tip)}">● ${d}</span>`;}
  function legendHTML(){const c=RoutesLib.cal(),m=c.max,pc=l=>RoutesLib.levelPct(l).toFixed(1),t3=Math.round(m/3),t6=Math.round(m*2/3);
-  const rows=[[0,`ур. 0 · ≤${pc(0)}%`],[1,`ур. 1–${t3} · до ${pc(t3)}%`],[2,`ур. ${t3+1}–${t6} · до ${pc(t6)}%`],[3,`ур. ${t6+1}–${m-1} · до ${pc(m-1)}%`],[4,`ур. ${m} · ${pc(m)}% и круче`]];
+  const rows=[[0,rt('routes.legend.zero',pc(0))],[1,rt('routes.legend.range',1,t3,pc(t3))],[2,rt('routes.legend.range',t3+1,t6,pc(t6))],[3,rt('routes.legend.range',t6+1,m-1,pc(m-1))],[4,rt('routes.legend.max',m,pc(m))]];
   return rows.map(([b,t])=>`<div><i style="background:${GC[b]}"></i>${t}</div>`).join('');}
  // Fit a route tightly, keeping clear of the top stats strip and the bottom buttons/legend.
  const FIT={paddingTopLeft:[18,40],paddingBottomRight:[18,46],maxZoom:17};
  // ---- Library map panel ----
  const panels=new WeakMap();
- async function panel(el,{routes,selected,onPick,onAdd,addLabel='＋ Маршрут',onOpen=null,openLabel='',onHover=null,stats=''}){
+ async function panel(el,{routes,selected,onPick,onAdd,addLabel=rt('routes.map.add'),onOpen=null,openLabel='',onHover=null,stats=''}){
   let P=panels.get(el);
-  if(!P){P={key:'',layers:[]};panels.set(el,P);el.innerHTML='<div class="rm-map"></div><div class="rm-bar"><button class="rm-add">＋ Маршрут</button><button class="rm-open" hidden></button><button class="rm-color" hidden></button><button class="rm-climbs" hidden></button><button class="rm-zwmap" hidden></button><button class="rm-fs" title="Во весь экран"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span class="rm-note"></span></div><div class="rm-sov"></div><div class="rm-glegend" hidden></div>';
+  if(!P){P={key:'',layers:[]};panels.set(el,P);el.innerHTML='<div class="rm-map"></div><div class="rm-bar"><button class="rm-add"></button><button class="rm-open" hidden></button><button class="rm-color" hidden></button><button class="rm-climbs" hidden></button><button class="rm-zwmap" hidden></button><button class="rm-fs" data-route-i18n><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><span class="rm-note"></span></div><div class="rm-sov"></div><div class="rm-glegend" hidden></div>';
    el.querySelector('.rm-add').onclick=()=>P.onAdd?.();el.querySelector('.rm-open').onclick=()=>P.onOpen?.();el.querySelector('.rm-fs').onclick=()=>{const d=el.getRootNode().fullscreenElement??document.fullscreenElement;if(d)document.exitFullscreen?.();else el.requestFullscreen?.().catch(()=>{});};el.querySelector('.rm-zwmap').onclick=()=>{setZwMap(!zwMapOn);P.key='';P.redraw?.();};el.querySelector('.rm-climbs').onclick=()=>{setClimbs(!climbsOn);P.key='';P.redraw?.();};el.querySelector('.rm-color').onclick=()=>{setColor(!colorOn);P.key='';P.redraw?.();};
    try{const L=await leaflet(el.getRootNode());P.L=L;P.map=L.map(el.querySelector('.rm-map'),{zoomSnap:0.25,zoomDelta:0.5,zoomControl:true,attributionControl:true,renderer:L.svg({padding:1})});tiles(L).addTo(P.map);P.map.setView([54.73,55.96],11);new ResizeObserver(()=>{const w=el.offsetWidth,h=el.offsetHeight;if(!w||(w===P.w&&h===P.h))return;P.w=w;P.h=h;P.map.invalidateSize();if(P.fit)P.map.fitBounds(P.fit,FIT);}).observe(el);}
    catch(e){el.querySelector('.rm-map').innerHTML='<div class="rm-off">'+esc(e.message)+'</div>';}}
+  el.querySelector('.rm-fs').title=rt('routes.map.fullscreen');
   P.onAdd=onAdd;P.onPick=onPick;P.onOpen=onOpen;P.onHover=onHover;el.querySelector('.rm-sov').innerHTML=stats;{const ob=el.querySelector('.rm-open');ob.hidden=!onOpen;ob.textContent=openLabel;}{const ab=el.querySelector('.rm-add');ab.hidden=!addLabel;if(addLabel)ab.textContent=addLabel;}
   const geo=Object.entries(routes).filter(([,r])=>r.geom?.length>1);
-  el.querySelector('.rm-note').textContent=geo.length||!addLabel?'':'Встроенные маршруты — без карты; свои маршруты появятся линиями';
+  el.querySelector('.rm-note').textContent=geo.length||!addLabel?'':rt('routes.map.builtins');
   if(P.map)requestAnimationFrame(()=>P.map.invalidateSize());
   const sr=selected&&routes[selected]?.geom?routes[selected]:null,colored=!!sr&&colorOn;
-  {const cb=el.querySelector('.rm-color');cb.hidden=!sr;cb.textContent=colorOn?'◐ Цвет: уклон':'◐ Цвет: обычный';{const kb=el.querySelector('.rm-climbs');kb.hidden=!sr;kb.textContent=climbsOn?'▲ Подъёмы: вкл':'▲ Подъёмы: выкл';}{const zb=el.querySelector('.rm-zwmap'),zw=zwWorldOf(sr);zb.hidden=!zw;zb.textContent=zwMapOn?'▦ Карта Zwift: вкл':'▦ Карта Zwift: выкл';}const lg=el.querySelector('.rm-glegend');lg.hidden=!colored;if(colored)lg.innerHTML=legendHTML();}
+  {const cb=el.querySelector('.rm-color');cb.hidden=!sr;cb.textContent=colorOn?rt('routes.map.colorGrade'):rt('routes.map.colorPlain');{const kb=el.querySelector('.rm-climbs');kb.hidden=!sr;kb.textContent=climbsOn?rt('routes.map.climbsOn'):rt('routes.map.climbsOff');}{const zb=el.querySelector('.rm-zwmap'),zw=zwWorldOf(sr);zb.hidden=!zw;zb.textContent=zwMapOn?rt('routes.map.zwiftOn'):rt('routes.map.zwiftOff');}const lg=el.querySelector('.rm-glegend');lg.hidden=!colored;if(colored)lg.innerHTML=legendHTML();}
   P.redraw=()=>panel(el,{routes,selected,onPick,onAdd,addLabel,onOpen,openLabel,onHover,stats});
-  const zwo=zwMapOn?zwWorldOf(sr):null,key=geo.map(([n])=>n).join('|')+'#'+selected+'#'+colored+'#'+(zwo?.k??'')+(colored?JSON.stringify(RoutesLib.cal())+JSON.stringify(sr.points):'');if(!P.map||key===P.key)return;P.key=key;
+  const zwo=zwMapOn?zwWorldOf(sr):null,key=RoutesLib.lang()+'#'+geo.map(([n])=>n).join('|')+'#'+selected+'#'+colored+'#'+(zwo?.k??'')+(colored?JSON.stringify(RoutesLib.cal())+JSON.stringify(sr.points):'');if(!P.map||key===P.key)return;P.key=key;
   for(const l of P.layers)l.remove();P.layers=[];P.cur=null;const L=P.L,acc=css(el,'--accent'),all=[];
   if(zwo)P.layers.push(L.imageOverlay(zwo.img,zwo.b,{interactive:false,opacity:1,className:'rm-zwimg'}).addTo(P.map));
   for(const [name,r]of geo){const on=name===selected,ll=r.geom.map(p=>[p[0],p[1]]);all.push(...ll);
    if(on&&colored){P.layers.push(...gradeLayers(L,P.map,r,{onHover:k=>P.onHover?.(k),onPick:()=>P.onPick?.(name)}));continue;}
-   const line=L.polyline(ll,{color:on?acc:'var(--gray-59)',weight:on?6:3,opacity:on?1:.7}).addTo(P.map);line.bindTooltip(esc(name)+' · '+r.endKm.toFixed(1)+' км',{sticky:true});line.on('click',()=>P.onPick?.(name));P.layers.push(line);
+   const line=L.polyline(ll,{color:on?acc:'var(--gray-59)',weight:on?6:3,opacity:on?1:.7}).addTo(P.map);line.bindTooltip(esc(name)+' · '+rt('routes.unit.km',r.endKm.toFixed(1)),{sticky:true});line.on('click',()=>P.onPick?.(name));P.layers.push(line);
    if(on){P.layers.push(...decorations(L,P.map,r));line.bringToFront();line.on('mousemove',e=>P.onHover?.(RoutesLib.kmNear(r,e.latlng.lat,e.latlng.lng)));line.on('mouseout',()=>P.onHover?.(null));}}
   const focus=selected&&routes[selected]?.geom?routes[selected].geom.map(p=>[p[0],p[1]]):all;
   P.fit=focus.length?L.latLngBounds(focus):null;if(P.fit&&el.offsetWidth){P.map.invalidateSize();P.map.fitBounds(P.fit,FIT);const f=P.fit;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(P.fit===f&&el.offsetWidth){P.map.invalidateSize();P.map.fitBounds(f,FIT);}}));}
@@ -111,7 +113,7 @@ function chart(x,W,H,{route,inc='var(--z3)',muted='var(--gray-59)',hoverKm=null}
   const LV=v=>on.grade?RL.levelPct(v):v;let lo=0,hi=Math.max(10,LV(lmax));if(on.grade){lo=Math.max(-15,Math.min(0,Math.floor(Math.min(...ser.grade))));hi=Math.min(30,Math.max(hi,Math.ceil(Math.max(...ser.grade))));}
   const Y=v=>T+ph-(v-lo)/(hi-lo)*ph*0.92;x.font='11px system-ui';x.lineWidth=1;
   let st=Math.max(1,Math.round((hi-lo)/6));if(!on.grade){const m=RL.cal().max;hi=m;st=[1,2,3,5].find(q=>m%q===0&&m/q<=8)??Math.ceil(m/6);}x.textAlign='left';for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st){x.strokeStyle=v===0?'color-mix(in srgb,var(--ink) 19%,transparent)':'color-mix(in srgb,var(--ink) 7%,transparent)';x.beginPath();x.moveTo(L,Y(v));x.lineTo(L+pw,Y(v));x.stroke();x.fillStyle=muted;x.fillText(v,L+pw+6,Y(v)+4);}
-  const tk=end>8?2:end>3?1:0.5;x.textAlign='center';x.strokeStyle='color-mix(in srgb,var(--ink) 7%,transparent)';for(let k=0;k<=end+1e-9;k+=tk){x.beginPath();x.moveTo(X(k),T);x.lineTo(X(k),T+ph);x.stroke();x.fillStyle=muted;x.fillText(k.toFixed(k%1?1:0)+' км',X(k),H-8);}
+  const tk=end>8?2:end>3?1:0.5;x.textAlign='center';x.strokeStyle='color-mix(in srgb,var(--ink) 7%,transparent)';for(let k=0;k<=end+1e-9;k+=tk){x.beginPath();x.moveTo(X(k),T);x.lineTo(X(k),T+ph);x.stroke();x.fillStyle=muted;x.fillText(rt('routes.unit.km',k.toFixed(k%1?1:0)),X(k),H-8);}
   let E=null;if(on.ele){const e0=Math.min(...ser.ele),e1=Math.max(...ser.ele),pad=Math.max(5,(e1-e0)*0.15),a=e0-pad,b=e1+pad;E=v=>T+ph-(v-a)/(b-a)*ph;
    {// fill under the elevation coloured by the level the belt will get there (grey 0 · green · yellow · orange · red max), like the map line
     const cm=RL.cal().max,lk=lv.map(p=>p[0]),lvv=lv.map(p=>p[1]);let i0=0;
@@ -121,41 +123,41 @@ function chart(x,W,H,{route,inc='var(--z3)',muted='var(--gray-59)',hoverKm=null}
   if(on.lvl){x.beginPath();x.moveTo(X(0),Y(Math.max(lo,0)));let l=lv[0][1];x.lineTo(X(0),Y(LV(l)));for(const [k,v]of lv){x.lineTo(X(k),Y(LV(l)));x.lineTo(X(k),Y(LV(v)));l=v;}x.lineTo(X(end),Y(LV(l)));x.lineTo(X(end),Y(Math.max(lo,0)));x.closePath();
    if(!on.ele){const g=x.createLinearGradient(0,T,0,T+ph);g.addColorStop(0,inc+'aa');g.addColorStop(1,inc+'10');x.fillStyle=g;x.fill();}x.strokeStyle=on.ele?'color-mix(in srgb,var(--ink) 82%,transparent)':inc;x.lineWidth=on.ele?1.4:1.8;x.stroke();}
   if(on.grade){x.beginPath();ser.km.forEach((k,i)=>{const yy=Y(Math.max(lo,Math.min(hi,ser.grade[i])));i?x.lineTo(X(k),yy):x.moveTo(X(k),yy);});x.strokeStyle=COL.grade;x.lineWidth=1.4;x.stroke();}
-  x.save();x.translate(W-6,T+ph/2);x.rotate(Math.PI/2);x.textAlign='center';x.fillStyle=muted;x.fillText(on.grade?'Уклон, %':'Уровень наклона',0,0);x.restore();
+  x.save();x.translate(W-6,T+ph/2);x.rotate(Math.PI/2);x.textAlign='center';x.fillStyle=muted;x.fillText(on.grade?rt('routes.chart.axisGrade'):rt('routes.chart.axisLevel'),0,0);x.restore();
   if(hoverKm!=null&&hoverKm>=0&&hoverKm<=end){const hx=X(hoverKm);x.strokeStyle='color-mix(in srgb,var(--ink) 67%,transparent)';x.lineWidth=1;x.beginPath();x.moveTo(hx,T);x.lineTo(hx,T+ph);x.stroke();
-   const lvl=RL.at(lv.map(p=>p[0]),lv.map(p=>p[1]),hoverKm),parts=[hoverKm.toFixed(2)+' км'];
-   if(ser){const i=Math.min(ser.km.length-1,Math.round(hoverKm/ser.step)),e=ser.ele[i],gd=ser.grade[i];parts.push(Math.round(e)+' м','уклон '+gd.toFixed(1)+'%');if(E){x.fillStyle=COL.ele;x.beginPath();x.arc(hx,E(e),4,0,7);x.fill();}}
-   parts.push('ур. '+lvl+' ≈ '+RL.levelPct(lvl).toFixed(1)+'%');const t=parts.join(' · ');x.font='600 12px system-ui';const tw=x.measureText(t).width+16,bx=Math.min(Math.max(L,hx-tw/2),L+pw-tw);x.fillStyle='color-mix(in srgb,var(--bg) 90%,transparent)';x.fillRect(bx,T+2,tw,22);x.fillStyle='var(--ink)';x.textAlign='left';x.fillText(t,bx+8,T+17);}
+   const lvl=RL.at(lv.map(p=>p[0]),lv.map(p=>p[1]),hoverKm),parts=[rt('routes.unit.km',hoverKm.toFixed(2))];
+   if(ser){const i=Math.min(ser.km.length-1,Math.round(hoverKm/ser.step)),e=ser.ele[i],gd=ser.grade[i];parts.push(rt('routes.unit.m',Math.round(e)),rt('routes.chart.hoverGrade',gd.toFixed(1)));if(E){x.fillStyle=COL.ele;x.beginPath();x.arc(hx,E(e),4,0,7);x.fill();}}
+   parts.push(rt('routes.chart.hoverLevel',lvl,RL.levelPct(lvl).toFixed(1)));const t=parts.join(' · ');x.font='600 12px system-ui';const tw=x.measureText(t).width+16,bx=Math.min(Math.max(L,hx-tw/2),L+pw-tw);x.fillStyle='color-mix(in srgb,var(--bg) 90%,transparent)';x.fillRect(bx,T+2,tw,22);x.fillStyle='var(--ink)';x.textAlign='left';x.fillText(t,bx+8,T+17);}
   return {L,pw,end,has:!!ser};}
  // One line: calibration in use + how much of the route the belt cannot follow (by distance).
  function calText(route,k=1){const RL=RoutesLib,c=RL.cal(),ser=route?.geom?RL.series(route):null,def=c.g0===0&&c.gmax===15&&c.max===15;
-  let t=def?'Калибровка не задана — уровень = уклон %; задайте в Настройки → Наклон':`Калибровка: ур. 0 = ${c.g0.toFixed(1)}%, ур. ${c.max} = ${c.gmax.toFixed(1)}%`;
+  let t=def?rt('routes.calibration.default'):rt('routes.calibration.range',c.g0.toFixed(1),c.max,c.gmax.toFixed(1));
   if(ser&&ser.grade.length){let up=0,lo=0;const n=ser.grade.length;for(const g of ser.grade){const v=g*k;if(v>c.gmax)up++;else if(v<c.g0)lo++;}
-   t+=` · в максимум упирается ${Math.round(up/n*100)}% трассы`;if(c.g0>0)t+=` · положе ${c.g0.toFixed(1)}% (ур. 0) — ${Math.round(lo/n*100)}%`;}
+   t+=rt('routes.calibration.clipped',Math.round(up/n*100));if(c.g0>0)t+=rt('routes.calibration.below',c.g0.toFixed(1),Math.round(lo/n*100));}
   return t;}
  // Legend chips (HTML) for the chart; onChange redraws.
- function legend(el,route,onChange){const ser=!!(route.geom||synthSeries(route));if(!ser){el.innerHTML='';return;}const key=JSON.stringify(LAY);if(el.querySelector('.rlays')&&el.dataset.rk===key)return;el.dataset.rk=key;const item=(k,t,c)=>`<button class="rl${LAY[k]?' on':''}" data-k="${k}"><i style="background:${c}"></i>${t}</button>`;
-  el.innerHTML='<div class="rlays">'+item('ele','Высота, м',COL.ele)+item('grade','Уклон дороги, %',COL.grade)+item('lvl','Уровень дорожки'+(LAY.grade?' (в реальных %)':''),'var(--inc)')+'</div>';
+ function legend(el,route,onChange){const ser=!!(route.geom||synthSeries(route));if(!ser){el.innerHTML='';return;}const key=RoutesLib.lang()+'#'+JSON.stringify(LAY);if(el.querySelector('.rlays')&&el.dataset.rk===key)return;el.dataset.rk=key;const item=(k,t,c)=>`<button class="rl${LAY[k]?' on':''}" data-k="${k}"><i style="background:${c}"></i>${t}</button>`;
+  el.innerHTML='<div class="rlays">'+item('ele',rt('routes.chart.elevation'),COL.ele)+item('grade',rt('routes.chart.roadGrade'),COL.grade)+item('lvl',rt('routes.chart.treadmillLevel')+(LAY.grade?rt('routes.chart.realPercent'):''),'var(--inc)')+'</div>';
   for(const b of el.querySelectorAll('.rl[data-k]'))b.onclick=()=>{setLayer(b.dataset.k,!LAY[b.dataset.k]);onChange?.();};}
  // Track-quality card: rating, where elevation comes from, recommended detail.
- function qualityHTML(q,cur){const R={excellent:['отличное','var(--z2)'],good:['хорошее','var(--amber-55a)'],rough:['грубое','var(--orange-55)']}[q.rating]??['—','var(--gray-59)'];
-  const src=q.src==='zwift'?(q.noise<=0.3?`высота из данных Zwift, гладкая (дрожь ±${q.noise} м)`:`высота из данных Zwift, дрожит (±${q.noise} м)`):q.src==='file'?(q.noise<=0.3?`высота из файла, гладкая (дрожь ±${q.noise} м) — как у барометра часов`:`высота из файла, дрожит (±${q.noise} м) — вероятно GPS`):q.src==='dem'?'в файле нет высот — взяты из карты рельефа (~90 м)':'маршрут нарисован на карте — высоты из карты рельефа (~30–90 м)';
-  const pts=q.spacing?` · точки каждые ~${q.spacing<10?q.spacing.toFixed(1):Math.round(q.spacing)} м`:'',why=q.src==='file'&&q.spacing>10?`<span>Точки редкие — горки короче ~${Math.round(q.spacing)} м в файле не видны${q.noise<=0.3?' (высота при этом хорошая; файл, вероятно, прорежен при экспорте)':''}.</span>`:q.src==='file'&&q.noise>0.3?'<span>Высота дрожит — при слабом сглаживании наклон будет «дёргаться».</span>':'',rec='сглаживание '+smName(q.detail);
-  return `<b style="color:${R[1]}">● Качество трека: ${R[0]}</b><span>${src}${pts}</span>${why}<span>Рекомендуем: <b>${rec}</b>${cur!==q.detail?' · <em>сейчас выбрано другое</em>':''}</span>`;}
+ function qualityHTML(q,cur){const R={excellent:[rt('routes.quality.excellent'),'var(--z2)'],good:[rt('routes.quality.good'),'var(--amber-55a)'],rough:[rt('routes.quality.rough'),'var(--orange-55)']}[q.rating]??[rt('routes.quality.unknown'),'var(--gray-59)'];
+  const src=q.src==='zwift'?(q.noise<=0.3?rt('routes.quality.zwiftSmooth',q.noise):rt('routes.quality.zwiftNoisy',q.noise)):q.src==='file'?(q.noise<=0.3?rt('routes.quality.fileSmooth',q.noise):rt('routes.quality.fileNoisy',q.noise)):q.src==='dem'?rt('routes.quality.noFileElevation'):rt('routes.quality.drawnElevation');
+  const pts=q.spacing?rt('routes.quality.spacing',q.spacing<10?q.spacing.toFixed(1):Math.round(q.spacing)):'',why=q.src==='file'&&q.spacing>10?`<span>${rt('routes.quality.sparse',Math.round(q.spacing),q.noise<=0.3?rt('routes.quality.sparseSmooth'):'')}</span>`:q.src==='file'&&q.noise>0.3?`<span>${rt('routes.quality.noisy')}</span>`:'',rec=rt('routes.quality.smoothing',smName(q.detail));
+  return `<b style="color:${R[1]}">${rt('routes.quality.rating',R[0])}</b><span>${src}${pts}</span>${why}<span>${rt('routes.quality.recommend')} <b>${rec}</b>${cur!==q.detail?` · <em>${rt('routes.quality.different')}</em>`:''}</span>`;}
  // ---- Editor overlay ----
  function editor(root,{route=null,onSaved,onDeleted}={}){
   const scope=RoutesLib.scope();
-  const RL=RoutesLib,ov=document.createElement('div');ov.className='rm-ov';
-  ov.innerHTML=`<div class="rm-dlg"><div class="rm-emap"><div class="rm-map"></div><div class="rm-hint">Кликайте по карте — маршрут проложится по дорогам и тропам. Или загрузите GPX.</div><div class="rm-dist" hidden></div><button class="rm-ecolor"></button><div class="rm-find"><input class="rm-fq" placeholder="Найти место… (например, Trollstigen)" autocomplete="off"><div class="rm-fres" hidden></div></div><div class="rm-glegend" hidden></div></div>
-  <div class="rm-side"><h3>${route?'Маршрут':'Новый маршрут'}</h3>
-   <label class="rm-l">Название<input class="rm-name" maxlength="60" placeholder="Например, Набережная"></label>
-   <label class="rm-l">Место<input class="rm-place" maxlength="60" placeholder="Определится при сохранении (город, страна)"></label>
-   <div class="rm-row"><label class="rm-file" title="Загрузить GPX">＋ GPX<input type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden></label><button class="rm-undo" title="Отменить последнюю точку" aria-label="Отменить последнюю точку">↶</button><button class="rm-clear">Очистить</button></div>
-   <label class="rm-l">Интенсивность наклона <b class="rm-kv"></b><input class="rm-k" type="range" min="0.5" max="3" step="0.1" value="1"></label>
-   <label class="rm-l">Сглаживание высоты<span class="rm-seg"><button data-d="25">±20 м</button><button data-d="40">±40 м</button><button data-d="50">±60 м</button></span><small class="rm-dh"></small></label>
+  const RL=RoutesLib,ov=document.createElement('div');ov.className='rm-ov';ov.dataset.routeI18n='';
+  ov.innerHTML=`<div class="rm-dlg"><div class="rm-emap"><div class="rm-map"></div><div class="rm-hint">${rt('routes.editor.hint')}</div><div class="rm-dist" hidden></div><button class="rm-ecolor"></button><div class="rm-find"><input class="rm-fq" placeholder="${rt('routes.editor.find')}" autocomplete="off"><div class="rm-fres" hidden></div></div><div class="rm-glegend" hidden></div></div>
+  <div class="rm-side"><h3>${route?rt('routes.name'):rt('routes.editor.new')}</h3>
+   <label class="rm-l">${rt('routes.editor.nameLabel')}<input class="rm-name" maxlength="60" placeholder="${rt('routes.editor.nameExample')}"></label>
+   <label class="rm-l">${rt('routes.editor.place')}<input class="rm-place" maxlength="60" placeholder="${rt('routes.editor.autoPlace')}"></label>
+   <div class="rm-row"><label class="rm-file" title="${rt('routes.editor.uploadGPX')}">${rt('routes.editor.gpxButton')}<input type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden></label><button class="rm-undo" title="${rt('routes.editor.undo')}" aria-label="${rt('routes.editor.undo')}">↶</button><button class="rm-clear">${rt('routes.editor.clear')}</button></div>
+   <label class="rm-l">${rt('routes.editor.intensity')} <b class="rm-kv"></b><input class="rm-k" type="range" min="0.5" max="3" step="0.1" value="1"></label>
+   <label class="rm-l">${rt('routes.editor.smoothing')}<span class="rm-seg"><button data-d="25">${rt('routes.detail',20)}</button><button data-d="40">${rt('routes.detail',40)}</button><button data-d="50">${rt('routes.detail',60)}</button></span><small class="rm-dh"></small></label>
    <div class="rm-q" hidden></div><div class="rm-stats"></div><canvas class="rm-prof"></canvas><div class="rm-leg"></div><div class="rm-cal"></div>
    <div class="rm-msg"></div>
-   <div class="rm-row rm-end">${route?'<button class="rm-del">Удалить</button>':''}<span class="spacer"></span><button class="rm-cancel">Отмена</button><button class="rm-save go">Сохранить на плату</button></div></div></div>`;
+   <div class="rm-row rm-end">${route?`<button class="rm-del">${rt('routes.editor.delete')}</button>`:''}<span class="spacer"></span><button class="rm-cancel">${rt('routes.editor.cancel')}</button><button class="rm-save go">${rt('routes.editor.save')}</button></div></div></div>`;
   (root.body??root).append(ov);const $=s=>ov.querySelector(s);
   // Pause pulsing status indicators behind the overlay (looked like the background flickering).
   const dots=[...(root.querySelectorAll?.('.dot')??[])];for(const d of dots)d.style.animationPlayState='paused';
@@ -168,37 +170,37 @@ function chart(x,W,H,{route,inc='var(--z3)',muted='var(--gray-59)',hoverKm=null}
    chart(x,w,h,{route,inc:inc(),hoverKm:hk});legend($('.rm-leg'),route,drawProf);$('.rm-cal').textContent=calText(route,st.intensity);
    if(map){const ll=hk!=null?RoutesLib.pointAt(route,hk):null;if(!ll){cur?.remove();cur=null;}else if(cur)cur.setLatLng(ll);else cur=L.circleMarker(ll,{radius:6,color:'var(--ink)',weight:2,fillColor:'var(--z3)',fillOpacity:1,interactive:false}).addTo(map);}}
   const msg=(t,err)=>{$('.rm-msg').textContent=t||'';$('.rm-msg').classList.toggle('err',!!err);};
-  function update(){const p=st.geom?RL.profile({geom:st.geom,intensity:st.intensity,detail:st.detail}):null;for(const b of ov.querySelectorAll('.rm-seg button'))b.classList.toggle('on',+b.dataset.d===st.detail);{const qe=$('.rm-q');qe.hidden=!st.geom||!st.quality;if(!qe.hidden)qe.innerHTML=qualityHTML(st.quality,st.detail);}$('.rm-dh').textContent=({25:'Короткие горки сохраняются. Для барометра часов и записей Zwift; на шумной высоте наклон будет «дёргаться».',40:'Середина: обычный GPS с высотой.',50:'Мелкие кочки сглажены. Для маршрутов, нарисованных на карте, и высоты из рельефа.'})[st.detail]??'';$('.rm-kv').textContent='×'+(+st.intensity).toFixed(1);
-   $('.rm-stats').innerHTML=p?(df=>`${df?`<span class="dif d${df.level}">${df.label}</span> `:''}<b>${p.endKm.toFixed(2)}</b> км · набор <b>${p.ascent}</b> м · макс. уровень <b>${p.max}</b> · точек ${p.points.length}`)(RL.difficulty({points:p.points,endKm:p.endKm})):'<span class="muted">Маршрута пока нет</span>';
-   st.p=p;{const dd=$('.rm-dist');dd.hidden=!p;if(p)dd.textContent=p.endKm.toFixed(2)+' км';}drawProf();$('.rm-save').disabled=!p||st.busy||p.points.length>1024;
+  function update(){const p=st.geom?RL.profile({geom:st.geom,intensity:st.intensity,detail:st.detail}):null;for(const b of ov.querySelectorAll('.rm-seg button'))b.classList.toggle('on',+b.dataset.d===st.detail);{const qe=$('.rm-q');qe.hidden=!st.geom||!st.quality;if(!qe.hidden)qe.innerHTML=qualityHTML(st.quality,st.detail);}$('.rm-dh').textContent=({25:rt('routes.editor.fine'),40:rt('routes.editor.medium'),50:rt('routes.editor.coarse')})[st.detail]??'';$('.rm-kv').textContent='×'+(+st.intensity).toFixed(1);
+   $('.rm-stats').innerHTML=p?(df=>`${df?`<span class="dif d${df.level}">${RL.lang()==='en'?df.en:df.label}</span> `:''}${rt('routes.editor.stats',`<b>${p.endKm.toFixed(2)}</b>`,`<b>${p.ascent}</b>`,`<b>${p.max}</b>`,p.points.length)}`)(RL.difficulty({points:p.points,endKm:p.endKm})):`<span class="muted">${rt('routes.editor.noRoute')}</span>`;
+   st.p=p;{const dd=$('.rm-dist');dd.hidden=!p;if(p)dd.textContent=rt('routes.unit.km',p.endKm.toFixed(2));}drawProf();$('.rm-save').disabled=!p||st.busy||p.points.length>1024;
    if(map){for(const l of eLines)l.remove();eLines=[];if(st.geom){if(colorOn&&p)eLines=gradeLayers(L,map,{geom:st.geom,points:p.points,endKm:p.endKm,detail:st.detail});else eLines=[L.polyline(st.geom.map(q=>[q[0],q[1]]),{color:css(ov,'--accent'),weight:5}).addTo(map)];}
-    $('.rm-glegend').hidden=!(colorOn&&p);if(colorOn&&p)$('.rm-glegend').innerHTML=legendHTML();$('.rm-ecolor').textContent=colorOn?'◐ Цвет: уклон':'◐ Цвет: обычный';}}
+    $('.rm-glegend').hidden=!(colorOn&&p);if(colorOn&&p)$('.rm-glegend').innerHTML=legendHTML();$('.rm-ecolor').textContent=colorOn?rt('routes.map.colorGrade'):rt('routes.map.colorPlain');}}
   function drawMarks(){for(const m of marks)m.remove();marks=st.wps.map((p,i)=>L.circleMarker(p,{radius:6,color:i?'var(--z3)':'var(--z2)',fillOpacity:1}).addTo(map));}
-  async function reroute(){if(st.wps.length<2){st.geom=null;update();return;}st.busy=true;msg('Прокладываю маршрут…');update();
+  async function reroute(){if(st.wps.length<2){st.geom=null;update();return;}st.busy=true;msg(rt('routes.editor.routing'));update();
    try{st.geom=await RL.brouter(st.wps);st.quality={src:'brouter',rating:'rough',detail:50};st.detail=50;msg('');}catch(e){msg(e.message,true);}st.busy=false;update();}
   leaflet(root).then(l=>{L=l;map=L.map($('.rm-map'),{renderer:L.svg({padding:1})});const base0=tiles(L).addTo(map);
    // Place search (Nominatim) + hiking trails overlay (Waymarked Trails) — 13.10
    {const q=$('.rm-fq'),box=$('.rm-fres');let tm=0,seq=0;
     const go=r=>{box.hidden=true;q.value=r.display_name.split(',').slice(0,2).join(',');const b=r.boundingbox?.map(Number);if(b?.length===4)map.fitBounds([[b[0],b[2]],[b[1],b[3]]],{maxZoom:15});else map.setView([+r.lat,+r.lon],14);};
-    q.oninput=()=>{clearTimeout(tm);const t=q.value.trim();if(t.length<3){box.hidden=true;return;}tm=setTimeout(async()=>{const my=++seq;try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=ru,en&q='+encodeURIComponent(t));const j=await r.json();if(my!==seq)return;box.replaceChildren(...(j.length?j.map(x=>{const b=document.createElement('button');b.type='button';b.textContent=x.display_name;b.onclick=()=>go(x);return b;}):[Object.assign(document.createElement('div'),{className:'rm-fnone',textContent:'Ничего не найдено'})]));box.hidden=false;}catch{if(my===seq){box.replaceChildren(Object.assign(document.createElement('div'),{className:'rm-fnone',textContent:'Поиск недоступен (нет интернета?)'}));box.hidden=false;}}},450);};
+    q.oninput=()=>{clearTimeout(tm);const t=q.value.trim();if(t.length<3){box.hidden=true;return;}tm=setTimeout(async()=>{const my=++seq;try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=ru,en&q='+encodeURIComponent(t));const j=await r.json();if(my!==seq)return;box.replaceChildren(...(j.length?j.map(x=>{const b=document.createElement('button');b.type='button';b.textContent=x.display_name;b.onclick=()=>go(x);return b;}):[Object.assign(document.createElement('div'),{className:'rm-fnone',textContent:rt('routes.editor.noPlaces')})]));box.hidden=false;}catch{if(my===seq){box.replaceChildren(Object.assign(document.createElement('div'),{className:'rm-fnone',textContent:rt('routes.editor.searchOffline')}));box.hidden=false;}}},450);};
     q.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();box.querySelector('button')?.click();}if(e.key==='Escape')box.hidden=true;};
     }
 
    if(st.geom)map.fitBounds(L.latLngBounds(st.geom.map(q=>[q[0],q[1]])),{padding:[30,30]});else map.setView([54.73,55.96],12);
-   {const o=new ResizeObserver(()=>{if(!closed)map.invalidateSize();});o.observe($('.rm-emap'));obs.push(o);}map.on('click',e=>{if(st.busy)return;if(route&&!st.wps.length&&st.geom){msg('Маршрут уже есть: «Очистить», чтобы нарисовать заново',true);return;}st.wps.push([e.latlng.lat,e.latlng.lng]);drawMarks();reroute();});update();})
-   .catch(e=>{$('.rm-map').innerHTML='<div class="rm-off">'+esc(e.message)+'<br>GPX можно загрузить и без карты.</div>';});
+   {const o=new ResizeObserver(()=>{if(!closed)map.invalidateSize();});o.observe($('.rm-emap'));obs.push(o);}map.on('click',e=>{if(st.busy)return;if(route&&!st.wps.length&&st.geom){msg(rt('routes.editor.clearFirst'),true);return;}st.wps.push([e.latlng.lat,e.latlng.lng]);drawMarks();reroute();});update();})
+   .catch(e=>{$('.rm-map').innerHTML='<div class="rm-off">'+esc(e.message)+'<br>'+esc(rt('routes.editor.gpxWithoutMap'))+'</div>';});
   $('.rm-k').oninput=e=>{st.intensity=+e.target.value;update();};
   $('.rm-ecolor').onclick=()=>{setColor(!colorOn);update();};
   for(const b of ov.querySelectorAll('.rm-seg button'))b.onclick=e=>{e.preventDefault();st.detail=+b.dataset.d;update();};
   {const c=$('.rm-prof');c.onmousemove=e=>{if(!st.p)return;const b=c.getBoundingClientRect(),mx=e.clientX-b.left,pw=b.width-52-46;hk=mx>=52&&mx<=52+pw?(mx-52)/pw*st.p.endKm:null;drawProf();};c.onmouseleave=()=>{hk=null;drawProf();};{let lw=0;const o=new ResizeObserver(()=>{const w=c.clientWidth;if(Math.abs(w-lw)<2)return;lw=w;drawProf();});o.observe(c);obs.push(o);}}
   $('.rm-undo').onclick=()=>{if(!st.wps.length)return;st.wps.pop();drawMarks();reroute();};
   $('.rm-clear').onclick=()=>{st.wps=[];st.geom=null;if(map)drawMarks();msg('');update();};
-  $('.rm-file input').onchange=async e=>{const f=e.target.files[0];if(!f)return;msg('Читаю GPX…');try{const g=await RL.parseGPX(await f.text());st.geom=g.geom;st.quality=g.quality;st.detail=g.quality.detail;st.wps=[];if(map){drawMarks();map.fitBounds(L.latLngBounds(g.geom.map(q=>[q[0],q[1]])),{padding:[30,30]});}if(!$('.rm-name').value)$('.rm-name').value=(g.name||f.name.replace(/\.gpx$/i,'')).slice(0,60);msg('');}catch(err){msg(err.message,true);}update();};
+  $('.rm-file input').onchange=async e=>{const f=e.target.files[0];if(!f)return;msg(rt('routes.editor.readingGPX'));try{const g=await RL.parseGPX(await f.text());st.geom=g.geom;st.quality=g.quality;st.detail=g.quality.detail;st.wps=[];if(map){drawMarks();map.fitBounds(L.latLngBounds(g.geom.map(q=>[q[0],q[1]])),{padding:[30,30]});}if(!$('.rm-name').value)$('.rm-name').value=(g.name||f.name.replace(/\.gpx$/i,'')).slice(0,60);msg('');}catch(err){msg(err.message,true);}update();};
   const close=()=>{closed=true;for(const d of dots)d.style.animationPlayState='';for(const o of obs)o.disconnect();map?.remove();map=null;ov.remove();};
   $('.rm-cancel').onclick=close;ov.addEventListener('click',e=>{if(e.target===ov)close();});
-  $('.rm-save').onclick=async()=>{const name=$('.rm-name').value.trim();if(!name){msg('Введите название',true);$('.rm-name').focus();return;}st.busy=true;update();msg('Сохраняю…');
+  $('.rm-save').onclick=async()=>{const name=$('.rm-name').value.trim();if(!name){msg(rt('routes.editor.enterName'),true);$('.rm-name').focus();return;}st.busy=true;update();msg(rt('routes.editor.saving'));
    try{const r=await RL.save({id:route?.id,created:route?.created,name,intensity:st.intensity,detail:st.detail,quality:st.quality,geom:st.geom,...plc(),source:route?.source??(st.wps.length?'brouter':'gpx')},scope);close();onSaved?.(r);}catch(e){st.busy=false;msg(e.message,true);update();}};
-  if(route)$('.rm-del').onclick=async()=>{if(!confirm('Удалить маршрут «'+route.name+'»?'))return;try{await RL.remove(route.id,scope);close();onDeleted?.();}catch(e){msg(e.message,true);}};
+  if(route)$('.rm-del').onclick=async()=>{if(!confirm(rt('routes.editor.confirmDelete',route.name)))return;try{await RL.remove(route.id,scope);close();onDeleted?.();}catch(e){msg(e.message,true);}};
   update();return {close};
  }
  const STYLE=`.rwrap.on{display:grid;grid-template-columns:minmax(280px,400px) 1fr;gap:12px;align-items:start}.rwrap.on #proglist.routes{grid-template-columns:1fr;max-height:820px;overflow:auto;margin:0}.rwrap.picked .rmap{height:480px}

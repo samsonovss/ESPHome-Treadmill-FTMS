@@ -1,4 +1,14 @@
 interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          if (!id(calibration_active)) return;
+          const uint32_t elapsed = millis() - id(calibration_start_time);
+          const unsigned remaining = elapsed >= 30000 ? 0 : (30999 - elapsed) / 1000;
+          char status[16];
+          snprintf(status, sizeof(status), "%s|%u", id(calibration_rear_phase) ? "rear" : "front", remaining);
+          if (id(belt_calibration_status).state != status) id(belt_calibration_status).publish_state(status);
+
   # Глобальная защита двигателя от перегрева.
   # Работает независимо от открытой страницы Nextion.
   - interval: 2s
@@ -47,37 +57,19 @@ interval:
                      temperature, reset_temperature);
           }
 
-# Интервал для свободного режима (Free Running Interval)
-# 1. Запускается каждые 1 секунду.
-# 2. Проверяет, активирован ли режим свободного бега:
-#    - Условие: включён переключатель free_running_mode_switch и установлен флаг free_running_active.
-#    - Если режим активен → выполняется скрипт free_running_logic (управление скоростью по зонам).
-#    - Если режим неактивен, но флаг ещё стоит → логируется отключение, сбрасываются флаги free_running_active и auto_mode,
-#      выключается переключатель free_running_mode_switch и вызывается stop_program для корректной остановки.
-# 3. Таким образом, интервал служит «сердцем» режима Free Run — он раз в секунду проверяет состояние и либо продолжает логику,
-#    либо завершает режим при отключении.
+# RunFree reactions are driven by the ToF samples; keep this watchdog for
+# stopping an active run if its switch was turned off.
   - interval: 1s
     id: free_running_interval
     then:
-      - if:
-          condition:
-            lambda: |-
-              bool is_active = id(free_running_mode_switch).state && id(free_running_active);
-              ESP_LOGD("FreeRunning", "Проверка интервала: switch=%d, active=%d, is_active=%d, auto_mode=%d",
-                       id(free_running_mode_switch).state, id(free_running_active), is_active, id(auto_mode));
-              return is_active;
-          then:
-            - script.execute: free_running_logic
-          else:
-            - lambda: |-
-                if (id(free_running_active)) {
-                  ESP_LOGI("FreeRunning", "Free Running Mode отключен: switch=%d, active=%d",
-                           id(free_running_mode_switch).state, id(free_running_active));
-                  id(free_running_active) = false;
-                  id(auto_mode) = false;
-                  id(free_running_mode_switch).turn_off(); // Явно отключаем свитч
-                  id(stop_program).execute();
-                }
+      - lambda: |-
+          if (id(free_running_active) && !id(free_running_mode_switch).state) {
+            ESP_LOGI("FreeRunning", "Free Running Mode отключен");
+            id(free_running_active) = false;
+            id(auto_mode) = false;
+            id(free_running_mode_switch).turn_off();
+            id(stop_program).execute();
+          }
 
 # Интервал безопасной остановки (Safe Stop)
 # 1. Запускается каждые 1 секунду.

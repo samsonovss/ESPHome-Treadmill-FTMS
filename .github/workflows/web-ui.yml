@@ -17,11 +17,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Header matches the sources
         run: python3 web-ui/check_header.py
+      - name: Translation revisions
+        run: |
+          python3 web-ui/locale_sync.test.py
+          python3 web-ui/locale_sync.py check
       - name: JavaScript syntax and tests
         run: |
           for f in web-ui/*.js web-ui/demo/mock.js; do node --check "$f"; done
           node web-ui/fit.test.js
-          node --test web-ui/progress-today.test.cjs web-ui/progress-awards.test.cjs
+          node --test web-ui/progress-today.test.cjs web-ui/progress-awards.test.cjs web-ui/nextion-updates.test.cjs web-ui/belt-calibration.test.cjs web-ui/locales.test.cjs
           node --check web-ui/install/install.js
           python3 web-ui/install/test_build.py
 

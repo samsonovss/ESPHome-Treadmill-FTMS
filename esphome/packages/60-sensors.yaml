@@ -207,9 +207,7 @@ sensor:
     lambda: |-
       return id(avg_pace_stored);
 
-# My Raw Distance (VL53L1X) — лазерный дальномер ToF в режиме long.
-# Публикует расстояние в мм, обновляется каждую секунду.
-# Используется как источник данных для вычислений и отображения.
+# Sample ToF at 5 Hz for RunFree; retain the normal diagnostic publication rate.
   - platform: vl53l1x
     distance_mode: long
     entity_category: diagnostic
@@ -217,10 +215,15 @@ sensor:
     id: my_raw_distance
     unit_of_measurement: "mm"
     accuracy_decimals: 0
-    # Built-in VL53L1X publishes metres; retain millimetres for existing consumers.
+    on_raw_value:
+      then:
+        - lambda: |-
+            if (id(free_running_active)) id(free_running_logic).execute(x * 100.0f, false);
+    # Built-in VL53L1X reports metres before the filters.
     filters:
       - multiply: 1000.0
-    update_interval: 1s
+      - throttle: 1s
+    update_interval: 200ms
 
 # My Distance — шаблонный сенсор, переводит my_raw_distance из мм в см.
 # Округляет до целого, обновляется раз в секунду (только при изменении ≥1 см).
@@ -253,11 +256,11 @@ sensor:
             if (id(calibration_active)) {
               // Проверяем, что значение в разумном диапазоне (0–150 см)
               if (distance > 0.0 && distance < 150.0) {
-                if (distance < id(calibration_min_distance)) {
+                if (!id(calibration_rear_phase) && distance < id(calibration_min_distance)) {
                   id(calibration_min_distance) = distance;
                   ESP_LOGI("Calibration", "Новое минимальное расстояние: %.1f см", distance);
                 }
-                if (distance > id(calibration_max_distance)) {
+                if (id(calibration_rear_phase) && distance > id(calibration_max_distance)) {
                   id(calibration_max_distance) = distance;
                   ESP_LOGI("Calibration", "Новое максимальное расстояние: %.1f см", distance);
                 }

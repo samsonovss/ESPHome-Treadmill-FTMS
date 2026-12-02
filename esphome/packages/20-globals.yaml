@@ -86,11 +86,19 @@ globals:
     restore_value: no
     initial_value: '0.0'
 
-  # Время начала калибровки в миллисекундах
+  # Время начала текущей фазы калибровки в миллисекундах
   - id: calibration_start_time
     type: uint32_t
     restore_value: no
     initial_value: '0'
+  - id: calibration_rear_phase
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+  - id: calibration_result
+    type: int8_t
+    restore_value: no
+    initial_value: '-1' # -1: insufficient data, 0: measured, 1: fallback values
 # -------------------------------------------------
 
   #переменная, сохраняющая яркость с дисплея
@@ -128,12 +136,6 @@ globals:
     type: float
     restore_value: no
     initial_value: '0.0'
-
-# Глобальная переменная для хранения сглаженного расстояния
-  - id: smoothed_distance
-    type: float
-    restore_value: no
-    initial_value: '0'
 
   - id: free_running_active
     type: bool

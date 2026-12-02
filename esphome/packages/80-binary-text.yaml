@@ -116,6 +116,14 @@ text_sensor:
       if (snapshot == last_published) return {};
       last_published = snapshot;
       return snapshot;
+  # Belt calibration wire contract: phase|seconds, or done|length|accel|decel|defaults.
+  # Terminal states stick until the next calibration or reboot, independent of workout Status.
+  - platform: template
+    name: "Belt Calibration Status"
+    id: belt_calibration_status
+    entity_category: diagnostic
+    update_interval: never
+
   # - platform: template
   #   name: "Last Time"
   #   id: last_time_text
@@ -231,3 +239,12 @@ text_sensor:
   #   service_uuid: '180d'
   #   characteristic_uuid: '2a38'
 
+
+# Publish a fresh explicit idle state for new clients; never restore a prior run after reboot.
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - text_sensor.template.publish:
+            id: belt_calibration_status
+            state: "idle"

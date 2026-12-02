@@ -50,6 +50,12 @@ script:
   # сохраняет текущие цели скорости/наклона, фиксирует время, сбрасывает их в 0 и отправляет команду на остановку.
   - id: pause_training
     then:
+      - if:
+          condition:
+            lambda: 'return id(calibration_active);'
+          then:
+            - script.execute: stop_program
+            - script.stop: pause_training
       - script.stop: uart_send
       - lambda: |-
           id(recorder_event).execute(4); // snapshot only; queued filesystem I/O
@@ -101,6 +107,11 @@ script:
   # снимает флаг паузы, восстанавливает время и сохранённые значения скорости/наклона.
   - id: resume_training
     then:
+      - if:
+          condition:
+            lambda: 'return id(start_calibration).is_running();'
+          then:
+            - script.stop: resume_training
       - if:
           condition:
             lambda: |-
@@ -243,6 +254,11 @@ script:
     then:
       - if:
           condition:
+            lambda: 'return id(start_calibration).is_running();'
+          then:
+            - script.stop: start_manual
+      - if:
+          condition:
             lambda: |-
               return id(bt_tempmode_state) &&
                      (id(overheat_lockout) ||
@@ -333,6 +349,11 @@ script:
 
   - id: start_program
     then:
+      - if:
+          condition:
+            lambda: 'return id(start_calibration).is_running();'
+          then:
+            - script.stop: start_program
       - if:
           condition:
             lambda: |-
@@ -1407,6 +1428,14 @@ script:
   - id: stop_program
     mode: single
     then:
+      - if:
+          condition:
+            lambda: 'return id(calibration_active);'
+          then:
+            - script.stop: start_calibration
+            - lambda: |-
+                id(calibration_active) = false;
+                id(belt_calibration_status).publish_state("stopping");
       - script.execute:
           id: recorder_event
           kind: 3
@@ -1544,6 +1573,13 @@ script:
       - script.execute: log_workout_summary
       - logger.log: "treadmill: log_workout_summary called"
       - script.execute: update_info_display
+      - lambda: |-
+          if (id(belt_calibration_status).state == "stopping") {
+            id(belt_calibration_status).publish_state("stopped");
+            TREADMILL_DISPLAY_OUTPUT(set_component_text("t_info_calib", "Calibration stopped"));
+            TREADMILL_DISPLAY_OUTPUT(send_command_printf("p_zone.pic=73"));
+            TREADMILL_DISPLAY_OUTPUT(set_component_text("b_cal", "Calibrate"));
+          }
       - script.execute: reset_manual_stop 
 
 
@@ -2164,7 +2200,7 @@ script:
                 float distance_cm = id(my_distance).state; // Используем my_distance (в сантиметрах)
                 if (!isnan(distance_cm)) {
                   id(target_distance) = distance_cm; // Целевое расстояние в см
-                  id(smoothed_distance) = distance_cm; // Сглаженное расстояние в см
+                  id(free_running_logic).execute(0.0f, true); // Reset timers for this run.
                   //id(display_nextion).set_component_text("speed.tstatus", "Середина");
                   ESP_LOGI("FreeRunning", "Начальная позиция: %.0f см", id(target_distance));
                 } else {
@@ -2198,108 +2234,73 @@ script:
 
 
 
-# free_running_logic — основная логика работы режима свободного бега.
-# Логика работы:
-# 1. Проверяет, что режим активен и переключатель включён.
-#    - Если нет → выключает режим и сбрасывает флаги.
-# 2. Сглаживает показания датчика расстояния:
-#    - Для движения назад фильтр быстрее (0.5/0.5).
-#    - Для движения вперёд фильтр мягче (0.3/0.7).
-# 3. Делит дорожку на зоны:
-#    - Передняя зона (in_front) → ускорение (+шаг скорости каждые ≥1 сек).
-#    - Задняя зона (in_back) → замедление (первый шаг сразу, далее каждые ≥1 сек).
-#    - Средняя зона → удержание скорости, сброс таймера.
-# 4. Шаг изменения скорости задаётся параметром free_run_step (например, 0.1–0.5 км/ч); в сильных зонах (TM Strong Accel/Decel) — ×2 (12.10).
-# 5. Ограничивает скорость в диапазоне 0.6–18.0 км/ч (6–180 в целых значениях).
-# 6. При изменении цели обновляет target_speed_goal и публикует новое значение set_speed.
+# RunFree consumes fresh ToF samples. Confirm sustained front presence before
+# accelerating, require two rear samples before braking, and rate-limit repeat steps.
   - id: free_running_logic
     mode: single
+    parameters:
+      distance_cm: float
+      reset: bool
     then:
       - lambda: |-
-          if (!id(free_running_mode_switch).state || !id(free_running_active)) {
-            ESP_LOGW("FreeRunning", "Режим не активен");
-            id(free_running_active) = false;
-            id(auto_mode) = false;
-            id(free_running_mode_switch).turn_off();
+          enum Zone : uint8_t { Neutral, Front, Rear };
+          static Zone candidate = Neutral, last_step_zone = Neutral;
+          static uint32_t candidate_since = 0, last_sample = 0, last_step = 0;
+          static bool have_sample = false;
+          if (reset) {
+            candidate = last_step_zone = Neutral;
+            have_sample = false;
+            return;
+          }
+          if (!id(free_running_active) || !id(free_running_mode_switch).state ||
+              !id(motor_running) || id(pause_active) || id(manual_stop) || id(calibration_active)) {
+            candidate = Neutral;
+            have_sample = false;
             return;
           }
 
-          // Сглаживание расстояния
-          float d_raw = id(my_distance).state;
-          if (id(smoothed_distance) == 0.0f) id(smoothed_distance) = d_raw;
-          else {
-            // Для задней зоны делаем фильтр быстрее
-            if (d_raw > id(smoothed_distance)) {
-              id(smoothed_distance) = 0.5f * d_raw + 0.5f * id(smoothed_distance);
-            } else {
-              id(smoothed_distance) = 0.3f * d_raw + 0.7f * id(smoothed_distance);
-            }
+          const uint32_t now = millis();
+          if (!have_sample || now - last_sample > 450U) candidate = Neutral;
+          have_sample = true;
+          last_sample = now;
+          const float start = id(accel_cm).state, end = id(decel_cm).state;
+          const float length = id(treadmill_length).state;
+          if (!std::isfinite(distance_cm) || !std::isfinite(length) ||
+              !std::isfinite(start) || !std::isfinite(end) || start >= end ||
+              distance_cm <= 0 || distance_cm > length) {
+            candidate = Neutral;
+            return; // The separate Safe Stop logic is unchanged.
           }
-          float d = id(smoothed_distance);
-
-          // Зоны
-          float accel = id(accel_cm).state;
-          float decel = id(decel_cm).state;
-
-          bool in_front = (d < accel - 2);
-          bool in_back  = (d > decel + 2);
-          // Сильные зоны (12.10): ближе TM Strong Accel / дальше TM Strong Decel — шаг ×2
-          bool strong_front = in_front && (d < id(accel_strong_cm).state);
-          bool strong_back  = in_back  && (d > id(decel_strong_cm).state);
-
-          // Таймер шагов
-          static uint32_t last_step_ms = 0;
-          static bool first_back = true;
-          uint32_t now = millis();
-
-          // Шаг из параметра
-          float step_kph = id(free_run_step).state;
-          int step_int = (int)(step_kph * 10);
-          int step_front = strong_front ? step_int * 2 : step_int;
-          int step_back  = strong_back  ? step_int * 2 : step_int;
-
-          int goal_int = id(target_speed_goal);
-          bool changed = false;
-
-          if (in_front && (now - last_step_ms >= 1000)) {
-            goal_int += step_front;
-            last_step_ms = now;
-            first_back = true; // сбрасываем флаг задней зоны
-            changed = true;
-            ESP_LOGI("FreeRunning", "Передняя зона%s: +%.1f км/ч, новая цель %.1f",
-                    strong_front ? " (сильная)" : "", step_front / 10.0f, goal_int / 10.0f);
+          const Zone zone = distance_cm < start - 2.0f ? Front :
+                            distance_cm > end + 2.0f ? Rear : Neutral;
+          if (zone != candidate) {
+            candidate = zone;
+            candidate_since = now;
+            return;
           }
-          else if (in_back) {
-            if (first_back) {
-              // мгновенный первый шаг при входе в заднюю зону
-              goal_int -= step_back;
-              first_back = false;
-              last_step_ms = now;
-              changed = true;
-              ESP_LOGI("FreeRunning", "Задняя зона%s (первый шаг): -%.1f км/ч, новая цель %.1f",
-                      strong_back ? " (сильная)" : "", step_back / 10.0f, goal_int / 10.0f);
-            } else if (now - last_step_ms >= 1000) {
-              goal_int -= step_back;
-              last_step_ms = now;
-              changed = true;
-              ESP_LOGI("FreeRunning", "Задняя зона%s: -%.1f км/ч, новая цель %.1f",
-                      strong_back ? " (сильная)" : "", step_back / 10.0f, goal_int / 10.0f);
-            }
-          }
-          else {
-            // В средней зоне сбрасываем таймер и флаг
-            last_step_ms = now;
-            first_back = true;
-          }
+          if (zone == Neutral) return;
 
-          // Ограничения скорости
-          if (goal_int < 6) goal_int = 6;
-          if (goal_int > 180) goal_int = 180;
+          const float configured_delay = id(free_run_accel_delay).state;
+          const float delay = std::isfinite(configured_delay)
+              ? std::max(0.4f, std::min(2.0f, configured_delay)) : 0.6f;
+          if (zone == Front && now - candidate_since < uint32_t(lroundf(delay * 1000.0f))) return;
+          // Brake promptly when the last correction was an acceleration, but do not
+          // issue repeated same-direction corrections faster than once per second.
+          if (last_step_zone != Neutral && now - last_step < 1000U &&
+              !(zone == Rear && last_step_zone == Front)) return;
 
-          if (changed && goal_int != id(target_speed_goal)) {
-            id(target_speed_goal) = goal_int;
-            id(set_speed).publish_state(goal_int / 10.0f);
-          }
+          const float step_kph = id(free_run_step).state;
+          if (!std::isfinite(step_kph) || step_kph < 0.1f || step_kph > 1.0f) return;
+          const int step = lroundf(step_kph * 10.0f);
+          const int current = id(target_speed_goal);
+          if (current <= 0) return; // Do not resurrect an earlier stop target.
+          const int goal = std::max(6, std::min(180, current + (zone == Front ? step : -step)));
+          last_step = now;
+          last_step_zone = zone;
+          if (goal == current) return;
+          id(target_speed_goal) = goal;
+          id(set_speed).publish_state(goal / 10.0f);
+          ESP_LOGI("FreeRunning", "%s: новая цель %.1f км/ч", zone == Front ? "Разгон" : "Торможение", goal / 10.0f);
 
 # Скрипт авто‑калибровки Free Run
 # Назначение:
@@ -2314,8 +2315,14 @@ script:
 # 4. Если данные некорректные — выставляет значения по умолчанию и пишет предупреждение.
 # 5. В конце останавливает дорожку, сбрасывает флаги калибровки и отправляет статусы FTMS (Stopped/Idle).
   - id: start_calibration
-    mode: restart
+    mode: single
     then:
+      - if:
+          condition:
+            lambda: 'return id(motor_running) || id(treadmill_running) || id(pause_active) || id(free_running_active) || id(stop_program).is_running();'
+          then:
+            - lambda: 'id(belt_calibration_status).publish_state("blocked_busy");'
+            - script.stop: start_calibration
       - if:
           condition:
             lambda: |-
@@ -2325,6 +2332,7 @@ script:
                       id(temp).state >= id(overheat_stop_temperature).state);
           then:
             - lambda: |-
+                id(belt_calibration_status).publish_state("blocked_overheat");
                 ESP_LOGW("Overheat", "Calibration start blocked by overheat protection");
                 id(program_status).publish_state("Start blocked: Overheat");
                 TREADMILL_DISPLAY_OUTPUT(send_command_printf("page 24"));
@@ -2333,6 +2341,8 @@ script:
           id(recorder_event).execute(3); // finish any real session; calibration never starts an archive
           id(recorder_event).execute(6); // archive reads blocked during calibration; no workout start
           id(calibration_active) = true;
+          id(calibration_rear_phase) = false;
+          id(calibration_result) = -1;
           id(calibration_min_distance) = 9999.0;  // Сбрасываем минимальное расстояние
           id(calibration_max_distance) = 0.0;    // Сбрасываем максимальное расстояние
           id(calibration_start_time) = millis(); // Запоминаем время начала
@@ -2341,6 +2351,7 @@ script:
           id(target_speed_goal) = 40;
           id(set_speed).publish_state(4.0);      // Устанавливаем скорость в интерфейсе
           id(program_status).publish_state("Калибровка: Бегите в передней зоне");
+          id(belt_calibration_status).publish_state("front|30");
           TREADMILL_DISPLAY_OUTPUT(set_component_text("t_info_calib", "    Step 1:\\rFront zone\\r      30s"));
           TREADMILL_DISPLAY_OUTPUT(send_command_printf("p_zone.pic=74")); // Картинка зоны
           ESP_LOGI("Calibration", "Калибровка начата, скорость установлена на 4 км/ч");
@@ -2360,15 +2371,20 @@ script:
           ESP_LOGI("FTMS", "Отправлено уведомление: Other (0x00)");
       - delay: 30s  # Первые 30 секунд — бег в передней зоне
       - lambda: |- 
+          id(calibration_rear_phase) = true;
+          id(calibration_start_time) = millis();
           id(program_status).publish_state("Калибровка: Бегите в задней зоне");
+          id(belt_calibration_status).publish_state("rear|30");
           TREADMILL_DISPLAY_OUTPUT(set_component_text("t_info_calib", "   Step 2:\\rRear zone\\r     30s"));
           TREADMILL_DISPLAY_OUTPUT(send_command_printf("p_zone.pic=75")); // Картинка зоны
           ESP_LOGI("Calibration", "Переключение на заднюю зону");
       - delay: 30s  # Следующие 30 секунд — бег в задней зоне
       - lambda: |- 
           if (id(calibration_active)) {
+            id(belt_calibration_status).publish_state("finishing");
             // Проверяем, были ли собраны валидные данные
-            if (id(calibration_min_distance) < 9999.0 && id(calibration_max_distance) > 0.0) {
+            if (id(calibration_max_distance) > id(calibration_min_distance)) {
+              id(calibration_result) = 0;
               // Округляем значения для слайдеров
               int min_distance = (int)round(id(calibration_min_distance));
               int max_distance = (int)round(id(calibration_max_distance));
@@ -2380,6 +2396,7 @@ script:
                 call.perform();
               } else {
                 auto call = id(treadmill_slider_min).make_call();
+                id(calibration_result) = 1;
                 call.set_value(25); // Значение по умолчанию
                 call.perform();
                 ESP_LOGW("Calibration", "Минимальное расстояние вне диапазона: %d см, установлено 25 см", min_distance);
@@ -2392,6 +2409,7 @@ script:
                 call.perform();
               } else {
                 auto call = id(treadmill_slider_max).make_call();
+                id(calibration_result) = 1;
                 call.set_value(85); // Значение по умолчанию
                 call.perform();
                 ESP_LOGW("Calibration", "Максимальное расстояние вне диапазона: %d см, установлено 85 см", max_distance);
@@ -2406,6 +2424,7 @@ script:
                 call.perform();
               } else {
                 auto call = id(treadmill_length).make_call();
+                id(calibration_result) = 1;
                 call.set_value(100); // Значение по умолчанию
                 call.perform();
                 ESP_LOGW("Calibration", "Длина дорожки вне диапазона: %d см, установлено 100 см", treadmill_length_int);
@@ -2424,6 +2443,7 @@ script:
                 call.perform();
               } else {
                 auto call = id(accel_cm).make_call();
+                id(calibration_result) = 1;
                 call.set_value(35); // Значение по умолчанию
                 call.perform();
                 ESP_LOGW("Calibration", "Зона ускорения вне диапазона: %d см, установлено 35 см", accel_zone_int);
@@ -2436,6 +2456,7 @@ script:
                 call.perform();
               } else {
                 auto call = id(decel_cm).make_call();
+                id(calibration_result) = 1;
                 call.set_value(62); // Значение по умолчанию
                 call.perform();
                 ESP_LOGW("Calibration", "Зона замедления вне диапазона: %d см, установлено 62 см", decel_zone_int);
@@ -2481,5 +2502,15 @@ script:
             ESP_LOGI("FTMS", "Отправлено уведомление: Idle (0x01)");
           }
       - script.execute: stop_program
+      - script.wait: stop_program
+      - lambda: |-
+          if (id(calibration_result) < 0) {
+            id(belt_calibration_status).publish_state("failed");
+          } else {
+            char status[48];
+            snprintf(status, sizeof(status), "done|%d|%d|%d|%d", (int)id(treadmill_length).state,
+                     (int)id(accel_cm).state, (int)id(decel_cm).state, (int)id(calibration_result));
+            id(belt_calibration_status).publish_state(status);
+          }
 
 

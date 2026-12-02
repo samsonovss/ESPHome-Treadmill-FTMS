@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-beta.17 (display 1.0.5)
+
+- Ship seven offline web UI languages: Russian, English, Japanese, Simplified Chinese, Brazilian Portuguese, Vietnamese and Spanish.
+- Make the training dashboard responsive: compact RunFree icon, right-aligned status panel on tablets, and Start beside the settings with a full-width chart on narrow screens.
+
+- Make RunFree respond to fresh position samples, with a configurable delay before acceleration and quick braking after two rear-zone readings.
+- Use one compact belt diagram for RunFree settings and calibration. RunFree now uses one configured speed step in either direction, without separate double-step zones.
+- Guide belt calibration from the web interface on both builds, with board-driven front/rear countdowns, confirmed results and cancellation without applying partial measurements.
+- Check for Nextion display updates at most every six hours automatically and only when the belt is stopped. Skip display checks on headless builds and show GitHub check failures separately from device diagnostics.
 
 ## 1.0.0-beta.16 (display 1.0.5)
 

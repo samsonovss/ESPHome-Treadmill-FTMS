@@ -50,11 +50,14 @@ Main sources:
 | File | Part |
 |---|---|
 | `preview/concept/index.html`, `concept-live.js` | Workout page, programs, history and progress |
+| `i18n.js`, `locales/ru.json`, `locales/en.json` | Offline web UI strings |
 | `settings.js`, `app.js` | Settings, system info, updates |
 | `controls.js`, `diag.js` | Connection to the board (REST/SSE) |
 | `history.js`, `fit.js` | Workout archive and FIT export |
 | `routes-lib.js`, `routes-map.js` | Routes and the map |
 | `style.css`, `theme.js`, `locales/*.json` | Look, themes, translations |
+
+Put new user-facing strings under matching keys in both `locales/*.json` catalogs and reference them by key in the UI. Translations can reorder `{0}`, `{1}` placeholders without code changes. Do not translate API values or user data. Older composed workout labels use `concept.fragment.*` keys in the same catalogs; use complete parameterized messages for new labels. The standalone workout preview with both catalogs is built as `web-ui/generated/concept.html`. Check keys and placeholders with `node --test web-ui/locales.test.cjs`.
 
 ## Version and releases
 

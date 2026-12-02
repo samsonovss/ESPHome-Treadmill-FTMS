@@ -3,7 +3,7 @@
 const {readFileSync}=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 let now=1000000;const intervals=[],handlers={};
 class ES{constructor(){this.listeners={};ES.instance=this;}addEventListener(k,f){this.listeners[k]=f;}send(k,data){this.listeners[k]?.({data:JSON.stringify(data)});}}
-const context={window:{EventSource:ES},localStorage:{getItem:()=>JSON.stringify({b:{heap:999999,block:999999,lowSince:1,lowLogged:true},ev:[]}),setItem(){}},Date:class extends Date{static now(){return now;}},document:{visibilityState:'visible',addEventListener(k,f){handlers[k]=f;}},setInterval:f=>intervals.push(f),setTimeout:()=>1,clearTimeout(){},addEventListener(){},navigator:{userAgent:'Node test'},performance:{now:()=>now},location:{origin:'http://mock'}};
+const context={UIStrings:require('./i18n.js').UIStrings,window:{EventSource:ES},localStorage:{getItem:()=>JSON.stringify({b:{heap:999999,block:999999,lowSince:1,lowLogged:true},ev:[]}),setItem(){}},Date:class extends Date{static now(){return now;}},document:{visibilityState:'visible',addEventListener(k,f){handlers[k]=f;}},setInterval:f=>intervals.push(f),setTimeout:()=>1,clearTimeout(){},addEventListener(){},navigator:{userAgent:'Node test'},performance:{now:()=>now},location:{origin:'http://mock'}};
 vm.createContext(context);vm.runInContext(readFileSync(__dirname+'/diag.js','utf8')+'\nglobalThis.diag=TMDiag;',context);
 const d=context.diag;assert.equal(d.live().heap,undefined);assert.equal(d.status(),'pending');
 new context.window.EventSource('/events');const es=ES.instance;es.send('open');

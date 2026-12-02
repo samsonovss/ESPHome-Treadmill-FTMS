@@ -105,7 +105,15 @@ function stop(){if(S.st==='stopped')return;const x=S.x;S={st:'stopped',x:null,hr
   for(const [k,v] of [['Last Time',s.duration_sec],['Last Distance',s.distance_km],['Last Calories',s.calories],['Last Avg Speed',s.avg_speed_kmh],['Last Avg HR',s.avg_heart_rate??0],['Last Max HR',s.max_heart_rate??0]])set('sensor/'+k,v);}
  for(const k of ['Treadmill Speed','Treadmill Speed Motor','Treadmill Speed Feedback'])set('sensor/'+k,0);set('text_sensor/Status',x.done?(x.cfg.program==='Fartlek'?'Fartlek: done':'Program: Done'):'');
  set('text_sensor/Workout Recorder Status','idle');set('text_sensor/Training Status','Idle');pubIdle();}
-function tick(){const now=Date.now();if(S.st==='running'){const x=S.x,man={spd:num('number/Set Speed'),inc:num('number/Set Incline'),route:x.route?ROUTE.points:null};
+// Synthetic belt calibration, independent of workout history and all hardware.
+const CAL='text_sensor/Belt Calibration Status';E.set(CAL,{id:CAL,domain:'text_sensor',name:'Belt Calibration Status',value:'idle',state:'idle'});
+let calAt=null;
+function startCalibration(){if(S.st!=='stopped'||calAt!==null)return;calAt=Date.now();set('text_sensor/UI Control State','running|manual');set(CAL,'front|30');}
+function stopCalibration(){if(calAt===null)return false;calAt=null;set(CAL,'stopping');pubIdle();set(CAL,'stopped');return true;}
+function tickCalibration(now){if(calAt===null)return;const t=Math.floor((now-calAt)/1000);
+ if(t<60){set(CAL,(t<30?'front|':'rear|')+((t<30?30:60)-t));return;}
+ calAt=null;set(CAL,'finishing');for(const [k,v] of [['TM Length',109],['TM Accel',37],['TM Decel',67]])set('number/'+k,v);pubIdle();set(CAL,'done|109|37|67|0');}
+function tick(){const now=Date.now();tickCalibration(now);if(S.st==='running'){const x=S.x,man={spd:num('number/Set Speed'),inc:num('number/Set Incline'),route:x.route?ROUTE.points:null};
   for(let i=0;i<speed&&S.st==='running';i++){step(x,x.cfg,man);if(x.done)break;}
   set('sensor/Treadmill Time',x.t);set('sensor/Treadmill Speed',x.spd);set('sensor/Treadmill Speed Motor',x.spd);set('sensor/Treadmill Speed Feedback',x.spd);set('sensor/Treadmill Incline',x.inc);set('sensor/Treadmill Incline Position',x.inc);
   set('sensor/Treadmill Distance',x.dist);set('sensor/Calories Burned',x.cal);set('sensor/Heart Rate',Math.round(x.hr));set('text_sensor/Status',x.status);
@@ -221,7 +229,7 @@ function act(e,a,q){const id=e.id;
  else if(e.domain==='text'&&a==='set')set(id,q.get('value')??'');
  else if(e.domain==='switch')set(id,a==='turn_on'||(a==='toggle'&&!e.value));
  else if(e.domain==='button'&&a==='press'){const n=e.name;
-  if(n==='Start Treadmill')start();else if(n==='Stop Treadmill')stop();
+  if(n==='Start Calibration')startCalibration();else if(n==='Start Treadmill'&&calAt===null)start();else if(n==='Stop Treadmill'&&!stopCalibration())stop();
   else if(n==='Pause Training'&&S.st==='running'){S.st='paused';set('text_sensor/UI Control State','paused|'+(S.x.cfg.program==='None'?'manual':'auto'));for(const k of ['Treadmill Speed','Treadmill Speed Motor'])set('sensor/'+k,0);}
   else if(n==='Resume Training'&&S.st==='paused'){S.st='running';set('text_sensor/UI Control State','running|'+(S.x.cfg.program==='None'?'manual':'auto'));}
   else if(n==='HR Scan'){set('text_sensor/HR Scan Result','scanning');setTimeout(()=>set('text_sensor/HR Scan Result','A0:9E:1A:11:22:33|Polar H10 1A2B3C4D|-58;D4:36:39:44:55:66|HRM-Dual:123456|-71'),2500);}}

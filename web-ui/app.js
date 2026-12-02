@@ -5,13 +5,13 @@
   const $=id=>document.getElementById(id), key='treadmill.ui.v1';
   const defaults=()=>({lang:'ru',collapsed:false});
   let prefs=defaults(), page='main', health='connecting', lastEvent=0;
-  try { const p=JSON.parse(localStorage.getItem(key)); if(p){if(['ru','en'].includes(p.lang))prefs.lang=p.lang;if(typeof p.collapsed==='boolean')prefs.collapsed=p.collapsed;if(typeof p.tz==='string')prefs.tz=p.tz;}} catch {prefs=defaults();}
+  try { const p=JSON.parse(localStorage.getItem(key)); if(p){const savedLanguage=p.lang==='zh-TW'&&!UIStrings.hasLanguage('zh-TW')?'zh-CN':p.lang;if(UIStrings.hasLanguage(savedLanguage))prefs.lang=savedLanguage;if(typeof p.collapsed==='boolean')prefs.collapsed=p.collapsed;if(typeof p.tz==='string')prefs.tz=p.tz;}} catch {prefs=defaults();}
   const sections=['main','settings'];
   const mobile=matchMedia('(max-width: 840px)');
   let drawer=false;
   const paths={main:'M4 17l4-5 4 3 8-10M15 5h5v5',settings:'M4 7h16M4 17h16M8 4v6M16 14v6'};
   function icon(name){const el=document.createElement('span');el.className='nav-icon';el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[name]+'"/></svg>';return el;}
-  const t=k=>LOCALES[prefs.lang].messages[k]||k;
+  const t=(key,...args)=>UIStrings.text(prefs.lang,key,...args);
   function shell(){
     document.body.classList.toggle('sidebar-collapsed',prefs.collapsed);
     document.body.classList.toggle('nav-open',drawer);
@@ -44,9 +44,9 @@
   controls.changed=()=>{settings.render();profiles.render();};
   function go(next,focus=true){page=next;render();if(focus)$('content').focus();}
   function renderHealth(){$('health').className='health connection-dot '+health;$('health').setAttribute('aria-label',t(health));$('health').title=t(health);$('no-data').hidden=health==='online';}
-  function render(){const ch=document.querySelector('.concept-host');ch?.setAttribute('data-lang',prefs.lang);if(ch&&ch.dataset.tz!==(prefs.tz||''))ch.dataset.tz=prefs.tz||'';document.body.dataset.page=page;document.documentElement.lang=prefs.lang;document.documentElement.dir=LOCALES[prefs.lang].dir;document.title=t('title');document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));$('nav').setAttribute('aria-label',t('title'));$('heading').textContent=t(page);for(const s of sections)$(s).hidden=s==='settings'&&$(s).slot?false:page!==s;document.querySelectorAll('button[data-page]').forEach(b=>{b.querySelector('.nav-label').textContent=t(b.dataset.page);b.setAttribute('aria-label',t(b.dataset.page));if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('language-toggle').textContent=prefs.lang.toUpperCase();$('language-toggle').lang=prefs.lang;$('language-toggle').setAttribute('aria-label',prefs.lang==='ru'?'Switch to English':'Переключить на русский');$('language-toggle').title=prefs.lang==='ru'?'English':'Русский';shell();renderHealth();settings.render();profiles.render();}
+  function render(){const ch=document.querySelector('.concept-host');ch?.setAttribute('data-lang',prefs.lang);if(ch&&ch.dataset.tz!==(prefs.tz||''))ch.dataset.tz=prefs.tz||'';document.body.dataset.page=page;document.documentElement.lang=prefs.lang;document.documentElement.dir=LOCALES[prefs.lang].dir;document.title=t('title');document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));$('nav').setAttribute('aria-label',t('title'));$('heading').textContent=t(page);$('clock-now').setAttribute('aria-label',t('shell.current_time'));const localOption=$('tz').options[0];if(localOption)localOption.textContent=t('shell.time_zone_browser',localTz);for(const s of sections)$(s).hidden=s==='settings'&&$(s).slot?false:page!==s;document.querySelectorAll('button[data-page]').forEach(b=>{b.querySelector('.nav-label').textContent=t(b.dataset.page);b.setAttribute('aria-label',t(b.dataset.page));if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});languageMenu.render(prefs.lang);shell();renderHealth();settings.render();profiles.render();}
   for(const s of sections){const b=document.createElement('button');b.dataset.page=s;b.className='nav-item';const label=document.createElement('span');label.className='nav-label';b.append(icon(s),label);b.addEventListener('click',()=>{go(s,false);if(drawer){closeDrawer(false);$('content').focus();}});$('nav').append(b);}
-  $('language-toggle').addEventListener('click',()=>{prefs.lang=prefs.lang==='ru'?'en':'ru';save();render();});
+  const languageMenu=mountLanguageMenu($('language-toggle'),LOCALES,lang=>{prefs.lang=lang;save();render();tickClock();});
   // Training page: real data via ConceptLive; Settings are slotted into it.
   {const host=document.createElement('div');host.className='concept-host';$('main').append(host);ConceptPage.mount(host,ConceptLive.api({controls,t}));const tools=document.querySelector('.header-tools');tools.slot='header-tools';host.append(tools);const set=$('settings');set.slot='settings';host.append(set);}
   // Reconnecting SSE: a stream can end up CLOSED after sleep/network change/ESP reboot, or go silent without an error.
@@ -73,7 +73,7 @@
   const tzOff=z=>{try{const p=new Intl.DateTimeFormat('en',{timeZone:z,timeZoneName:'shortOffset'}).formatToParts(new Date()).find(x=>x.type==='timeZoneName');return p?p.value.replace('GMT','UTC'):'';}catch{return '';}};
   const zones=(Intl.supportedValuesOf?Intl.supportedValuesOf('timeZone'):['UTC','Europe/Moscow','Asia/Yekaterinburg']);
   const localTz=Intl.DateTimeFormat().resolvedOptions().timeZone;
-  tzSel.append(new Option((prefs.lang==='ru'?'Как в браузере':'Browser')+' ('+localTz+')',''),...zones.map(z=>new Option(z.replace(/_/g,' ')+' · '+tzOff(z),z)));tzSel.value=prefs.tz||'';
+  tzSel.append(new Option(t('shell.time_zone_browser',localTz),''),...zones.map(z=>new Option(z.replace(/_/g,' ')+' · '+tzOff(z),z)));tzSel.value=prefs.tz||'';
   const tzRule=z=>{const f=new Intl.DateTimeFormat('en',{timeZone:z,timeZoneName:'longOffset'});
    const off=ms=>{const m=(f.formatToParts(new Date(ms)).find(x=>x.type==='timeZoneName')?.value||'').match(/([+-])(\d\d):?(\d\d)?/);return m?(m[1]==='-'?-1:1)*(+m[2]*60+(+m[3]||0)):0;}; // minutes east of UTC
    const D=864e5,t0=Date.UTC(new Date().getUTCFullYear(),0,1),ch=[];let prev=off(t0);
@@ -89,7 +89,7 @@
    if(!z||!validTz(z)){sendTz(prefs.tz||localTz);return;}
    if(prefs.tz!==z){prefs.tz=z;tzSel.value=z;save();render();tickClock();}sendTz(z);}
   tzSel.addEventListener('change',()=>{prefs.tz=tzSel.value;save();render();tickClock();sendTz(prefs.tz||localTz);});
-  const tickClock=()=>{try{$('clock-now').textContent=new Intl.DateTimeFormat(prefs.lang==='ru'?'ru-RU':'en-GB',{hour:'2-digit',minute:'2-digit',timeZone:prefs.tz||undefined}).format(new Date());$('clock-now').title=prefs.tz||Intl.DateTimeFormat().resolvedOptions().timeZone;}catch{}};
+  const tickClock=()=>{try{$('clock-now').textContent=new Intl.DateTimeFormat(prefs.lang==='en'?'en-GB':prefs.lang,{hour:'2-digit',minute:'2-digit',timeZone:prefs.tz||undefined}).format(new Date());$('clock-now').title=prefs.tz||Intl.DateTimeFormat().resolvedOptions().timeZone;}catch{}};
   tickClock();setInterval(tickClock,10000);
   render();
 })();
