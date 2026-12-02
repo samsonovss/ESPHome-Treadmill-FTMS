@@ -1,6 +1,8 @@
-# Display 1.0.5
+# Nextion display (4.3″ IPS, 800 × 480)
 
-The tracked TFT matches the owner-supplied Display 1.0.5 release binary.
-SHA-256: `82809dcfb87c8b2cf51788181bf2033d03aeefae62377866a16b362d6012a44c`.
+Editable project files:
 
-The existing `.HMI` project is retained for reference and has **not** been updated to the 1.0.5 source. Do not assume it reproduces this TFT. Updated HMI source is pending.
+- [`nextion_treadmill_4.3_ips_800x480.HMI`](nextion_treadmill_4.3_ips_800x480.HMI) — Nextion Editor project.
+- [`lunacy_treadmill.free`](lunacy_treadmill.free) — Lunacy design project.
+
+The compiled `.tft` is not kept in this directory. Download the ready-to-flash display firmware from the [Nextion display release](https://github.com/samsonovss/ESPHome-Treadmill-FTMS/releases/tag/display-latest). It is separate from the ESP32 controller's `.ota.bin` and `.factory.bin` images.

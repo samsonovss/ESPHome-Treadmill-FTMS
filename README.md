@@ -71,7 +71,9 @@ Details: [installation guide](docs/INSTALL.md) · [building from source](docs/BU
 
 ## Web Interface
 
-The treadmill serves its own interface on port 80. The whole page is built into the firmware (gzip, ~210 KB) and needs no internet; only optional extras (map tiles, route building, update checks) go online.
+The treadmill serves its own interface on port 80. The interface and all seven languages are built into the firmware and work offline: English, Russian, Japanese, Simplified Chinese, Brazilian Portuguese, Vietnamese and Spanish. Only optional extras (map tiles, route building, update checks) go online.
+
+With a VL53L1X or TOF400C position sensor installed, open **Settings → Belt** for guided RunFree belt calibration and zone settings. This works with or without a Nextion display.
 
 | Tab | What it does |
 |---|---|
