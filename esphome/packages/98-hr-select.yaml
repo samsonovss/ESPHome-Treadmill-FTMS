@@ -1,8 +1,8 @@
 # 98-hr-select — выбор пульсометра без пересборки прошивки (09.10).
 # • Кнопка «HR Scan» на 20 с собирает устройства, которые объявляют сервис Heart Rate (0x180D).
 # • Текст-сенсор «HR Scan Result»: до 6 устройств «MAC|имя|rssi;…» (сильнее сигнал — выше).
-# • Текст «HR Monitor MAC» (хранится в памяти платы): пусто — адрес из secrets (как раньше);
-#   задан — ble_client fit_smart переключается на этот адрес и переподключается.
+# • «HR Monitor MAC» — общий адрес; персональный адрес активного профиля имеет приоритет.
+# • Пустой общий адрес означает адрес из secrets; переподключение только вне тренировки.
 # Логика пульса/зон/программ не меняется: меняется только адрес устройства.
 globals:
   - id: hr_scan_until
@@ -13,6 +13,9 @@ globals:
   - id: hr_default_addr
     type: uint64_t
     initial_value: '0'
+
+  - id: profile_hr_monitor_mac
+    type: std::string
 
 esp32_ble_tracker:
   on_ble_advertise:
@@ -83,18 +86,21 @@ text:
     optimistic: true
     restore_value: true
     initial_value: ""
-    on_value:
+
+script:
+  - id: apply_profile_hr_target
+    then:
       - lambda: |-
-          // First call (restore at boot) remembers the compiled-in address from secrets.
-          if (id(hr_default_addr) == 0) id(hr_default_addr) = id(fit_smart).get_address();
-          uint64_t a = 0; int n = 0;
-          for (char c : x) {
-            int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
-            if (d < 0) continue;
-            a = (a << 4) | d; n++;
-          }
-          if (n != 12) a = id(hr_default_addr);   // empty / invalid → default from secrets
-          if (a == 0 || a == id(fit_smart).get_address()) return;
-          ESP_LOGI("hr_select", "Heart-rate monitor address -> %012llX", (unsigned long long) a);
-          id(fit_smart).set_address(a);
-          id(fit_smart).disconnect();             // auto-connect picks up the new address
+          const auto current = id(fit_smart).get_address();
+          if (id(hr_default_addr) == 0) id(hr_default_addr) = current;
+          if (id(treadmill_running) || id(motor_running) || id(pause_active) || id(calibration_active) ||
+              id(free_running_active) || treadmill_motor::returning || treadmill_motor::cal_active || treadmill_motor::svc_busy) return;
+          const auto target = treadmill_profiles::hr_target(id(profile_hr_monitor_mac), id(hr_monitor_mac).state, id(hr_default_addr));
+          if (target == 0 || target == current) return;
+          id(fit_smart).set_address(target);
+          id(fit_smart).disconnect();
+
+interval:
+  - interval: 1s
+    then:
+      - script.execute: apply_profile_hr_target

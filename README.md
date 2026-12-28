@@ -71,6 +71,14 @@ Details: [installation guide](docs/INSTALL.md) · [building from source](docs/BU
 
 ## Web Interface
 
+### 1.0.0-beta.18 · [Changes](CHANGELOG.md)
+
+The workout controls, history and charts adapt to desktop, tablet and phone screens. Use the full-screen map to edit a route or follow it during a run. In a web profile, enter a date of birth for automatic age calculation and choose a BLE heart-rate monitor. Several profiles can share one monitor.
+
+**FC-33:** open **Settings → Speed** and use the diagram to enter the measured drive dimensions and encoder slot count. The previous percentage correction is no longer applied. If you used a value other than 100%, check the measurements and verify belt speed independently.
+
+**Original YPOO YP-M2352 console (experimental):** both standard builds include the adapter, disabled by default. Leave it off on unrelated hardware. On a verified installation, stop the belt, change **Settings → Consoles → Original console**, wait for confirmation and reboot. One switch controls speed and incline sync and safety-key monitoring. The panel shows input signals and the standard output assignments. A key or link fault requests a pause, not an automatic restart. Tested in simulation only. Keep the independent hardware cutoff. See [wiring, bench checks and custom builds](docs/ypoo-contributing.md).
+
 The treadmill serves its own interface on port 80. The interface and all seven languages are built into the firmware and work offline: English, Russian, Japanese, Simplified Chinese, Brazilian Portuguese, Vietnamese and Spanish. Only optional extras (map tiles, route building, update checks) go online.
 
 With a VL53L1X or TOF400C position sensor installed, open **Settings → Belt** for guided RunFree belt calibration and zone settings. This works with or without a Nextion display.

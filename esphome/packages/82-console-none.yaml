@@ -1,0 +1,4 @@
+# No GPIO, timer, UART, monitor, sensor or web control.
+esphome:
+  includes:
+    - treadmill_console_none.h

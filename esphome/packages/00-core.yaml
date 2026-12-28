@@ -1,6 +1,8 @@
 # Smart treadmill base configuration.
 # Functional logic is grouped into packages below.
 substitutions:
+  board_profile: "standard"  # standard / custom (edit 01-board-custom.yaml)
+  console_model: "ypoo_m2352"  # ypoo_m2352 (experimental, off by default; saved choice applies on reboot) / none
   display_mode: "1"  # 0: no display; 1: Nextion; 2: reserved for LVGL
 
 packages:
@@ -8,6 +10,18 @@ packages:
   unsupported_display_mode: !include
     file: "unsupported-display-mode-${display_mode}-use-0-or-1.yaml"
     condition: "${display_mode | string not in ['0', '1']}"
+  invalid_board: !include
+    file: unsupported-board-use-standard-or-custom.yaml
+    condition: "${board_profile | string not in ['standard', 'custom']}"
+  invalid_console: !include
+    file: unsupported-console-use-ypoo_m2352-or-none.yaml
+    condition: "${console_model | string not in ['ypoo_m2352', 'none']}"
+  board_standard: !include
+    file: 01-board-standard.yaml
+    condition: "${board_profile == 'standard'}"
+  board_custom: !include
+    file: 01-board-custom.yaml
+    condition: "${board_profile == 'custom'}"
   # Keep the display UART first to preserve port allocation.
   09_nextion_uart: !include
     file: 09-nextion-uart.yaml
@@ -20,6 +34,12 @@ packages:
   60_sensors: !include 60-sensors.yaml
   70_ble_ftms: !include 70-ble-ftms.yaml
   80_binary_text: !include 80-binary-text.yaml
+  82_console_ypoo: !include
+    file: 82-console-ypoo.yaml
+    condition: "${console_model == 'ypoo_m2352'}"
+  82_console_none: !include
+    file: 82-console-none.yaml
+    condition: "${console_model == 'none'}"
   90_controls: !include 90-controls.yaml
   95_nextion: !include
     file: 95-nextion.yaml
@@ -39,16 +59,20 @@ packages:
   94_nextion_hr: !include
     file: 94-nextion-hr.yaml
     condition: "${display_mode | string == '1'}"
-  93_fw_update: !include 93-fw-update.yaml
+  # Public OTA images must match all hardware options, not just the display.
+  93_fw_update: !include
+    file: 93-fw-update.yaml
+    condition: "${board_profile == 'standard' and console_model == 'ypoo_m2352'}"
 
 esphome:
   name: treadmill
   friendly_name: treadmill
   project:
     name: samsonovss.treadmill
-    version: "1.0.0-beta.17"
+    version: "1.0.0-beta.18"
   includes:
     - treadmill_dashboard.h
+    - fc33_calibration_core.h
     - treadmill_display_output.h
     - treadmill_maintenance.h
     - treadmill_storage.h
@@ -203,6 +227,21 @@ time:
 # std/dst: POSIX offsets in seconds (positive = west of UTC); start/end: "Mm.w.d/seconds" DST rules or empty.
 # The browser computes the rules from its time zone database, so DST works without the web UI open.
 text:
+  - platform: template
+    name: "FC33 Mechanics Command"
+    id: fc33_mechanics_command
+    mode: text
+    max_length: 48
+    optimistic: false
+    restore_value: false
+    set_action:
+      - lambda: |-
+          if (x.size()>48 || x.find('\0')!=std::string::npos || id(motor_running) || id(treadmill_running) ||
+              id(pause_active) || id(treadmill_raw_data).state!=0 || id(calibration_active) ||
+              id(start_calibration).is_running() || id(start_manual).is_running() || id(start_program).is_running() ||
+              id(stop_program).is_running()) return;
+          fc33_calibration::edit_mechanics(x.c_str(),id(fc33_geometry));
+
   - platform: template
     id: time_zone
     name: "Time Zone"

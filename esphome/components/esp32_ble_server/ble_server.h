@@ -38,6 +38,7 @@ class BLEServer : public Component, public Parented<ESP32BLE> {
     this->restart_advertising_();
   }
 
+  void set_session_lock(bool (*locked)()) { this->session_lock_ = locked; }
   void set_max_clients(uint8_t max_clients) { this->max_clients_ = max_clients; }
   uint8_t get_max_clients() const { return this->max_clients_; }
 
@@ -95,6 +96,13 @@ class BLEServer : public Component, public Parented<ESP32BLE> {
   bool registered_{false};
   bool advertising_requested_{false};
 
+  bool (*session_lock_)() = nullptr;
+  bool session_active_{false};
+  esp_bd_addr_t peers_[USE_ESP32_BLE_MAX_CONNECTIONS]{};
+  esp_bd_addr_t allowed_[USE_ESP32_BLE_MAX_CONNECTIONS]{};
+  uint8_t allowed_count_{0};
+  void sync_session_();
+  bool admit_(const uint8_t *address) const;
   uint16_t clients_[USE_ESP32_BLE_MAX_CONNECTIONS]{};
   uint8_t client_count_{0};
   uint8_t max_clients_{1};

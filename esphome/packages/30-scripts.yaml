@@ -4,6 +4,7 @@ script:
   - id: overheat_emergency_stop
     mode: single
     then:
+      - lambda: 'treadmill_console::cancel();'
       - lambda: |-
           id(overheat_lockout) = true;
 
@@ -39,6 +40,7 @@ script:
       cmd: string
     then:
       - lambda: |-
+          if (treadmill_console::blocked() && cmd != treadmill_motor::speed_cmd(0)) return;
           if (treadmill_motor::listen) return;  // listen mode: the ESP stays silent on the line (10.10)
           if (treadmill_motor::blocked_by_cal(cmd)) return;  // auto-calibration: only [ZT] polling goes out (11.10)
           id(uart_bus).write_str(cmd.c_str());
@@ -50,6 +52,7 @@ script:
   # сохраняет текущие цели скорости/наклона, фиксирует время, сбрасывает их в 0 и отправляет команду на остановку.
   - id: pause_training
     then:
+      - lambda: 'treadmill_console::cancel();'
       - if:
           condition:
             lambda: 'return id(calibration_active);'
@@ -125,12 +128,16 @@ script:
                 id(program_status).publish_state("Start blocked: Overheat");
                 TREADMILL_DISPLAY_OUTPUT(send_command_printf("page 24"));
             - script.stop: resume_training
+      - if:
+          condition:
+            lambda: 'return !treadmill_console::request(3, !id(motor_running) && !id(treadmill_running) && !id(current_speed) && !id(treadmill_speed_feedback) && !id(stop_program).is_running() && !id(calibration_active) && !treadmill_motor::listen && !treadmill_motor::svc_busy && !treadmill_motor::cal_active && id(pause_active));'
+          then:
+            - script.stop: resume_training
       - lambda: |-
-          // Снимаем флаг паузы
-          id(pause_active) = false;
-
-          // Восстанавливаем время на дисплее
+          // publish_state синхронно обновляет дистанцию через on_value времени.
+          // Пока мотор выключен, сохраняем паузу, иначе датчик обнулит километры.
           id(treadmill_time_sec).publish_state(id(pause_time_sec));
+          id(pause_active) = false;
 
           // Восстанавливаем сохранённые цели
           id(target_speed) = 0; // база с нуля
@@ -148,6 +155,7 @@ script:
 
 
           // Включаем мотор снова
+          if (treadmill_console::blocked()) return;
           id(motor_running) = true;
 
           // Отправляем команды немедленно
@@ -270,8 +278,14 @@ script:
                 id(program_status).publish_state("Start blocked: Overheat");
                 TREADMILL_DISPLAY_OUTPUT(send_command_printf("page 24"));
             - script.stop: start_manual
+      - if:
+          condition:
+            lambda: 'return !treadmill_console::request(1, !id(motor_running) && !id(treadmill_running) && !id(current_speed) && !id(treadmill_speed_feedback) && !id(stop_program).is_running() && !id(calibration_active) && !treadmill_motor::listen && !treadmill_motor::svc_busy && !treadmill_motor::cal_active && !id(pause_active));'
+          then:
+            - script.stop: start_manual
       - script.execute: reset_workout_data
       - lambda: |-
+          if (treadmill_console::blocked()) return;
           id(motor_running) = true;
           id(manual_stop) = false;
 
@@ -367,8 +381,14 @@ script:
                 id(program_status).publish_state("Start blocked: Overheat");
                 TREADMILL_DISPLAY_OUTPUT(send_command_printf("page 24"));
             - script.stop: start_program
+      - if:
+          condition:
+            lambda: 'return !treadmill_console::request(2, !id(motor_running) && !id(treadmill_running) && !id(current_speed) && !id(treadmill_speed_feedback) && !id(stop_program).is_running() && !id(calibration_active) && !treadmill_motor::listen && !treadmill_motor::svc_busy && !treadmill_motor::cal_active && !id(pause_active));'
+          then:
+            - script.stop: start_program
       - script.execute: reset_workout_data
       - lambda: |-
+          if (treadmill_console::blocked()) return;
           id(motor_running) = true;
           id(manual_stop) = false;
 
@@ -633,7 +653,10 @@ script:
               id(warm_up_active) = false;
               warm_up_time = 0;
               wu_wait = -1;
-              if (id(route_wucd)) {   // 13.10: трасса начинается с 0 км после разминки
+              if (id(route_wucd)) {   // Трасса начинается с 0 км после разминки.
+                // The clock normally updates distance after the phase scripts.
+                // Include the last warm-up tick before capturing route zero.
+                id(treadmill_distance_km).update();
                 float d = id(treadmill_distance_km).state;
                 id(route_km_offset) = isnan(d) ? 0 : d;
                 id(route_km_offset_sensor).publish_state(id(route_km_offset));
@@ -896,6 +919,11 @@ script:
 
   - id: start_hiit
     then:
+      - if:
+          condition:
+            lambda: 'return treadmill_console::blocked();'
+          then:
+            - script.stop: start_hiit
       - lambda: |-
           id(interval_cycle_count) = 0;
           id(interval_phase) = "high";   // начинаем с работы
@@ -1428,6 +1456,7 @@ script:
   - id: stop_program
     mode: single
     then:
+      - lambda: 'treadmill_console::cancel();'
       - if:
           condition:
             lambda: 'return id(calibration_active);'
@@ -2173,6 +2202,11 @@ script:
     then:
       - if:
           condition:
+            lambda: 'return treadmill_console::enabled();'
+          then:
+            - script.stop: free_running_mode
+      - if:
+          condition:
             lambda: |-
               return id(bt_tempmode_state) &&
                      (id(overheat_lockout) ||
@@ -2194,6 +2228,7 @@ script:
             - lambda: |-
                 id(free_running_active) = true;
                 id(auto_mode) = false;
+                if (treadmill_console::blocked()) return;
                 id(motor_running) = true;
                 id(manual_stop) = false;
                 ESP_LOGI("FreeRunning", "Режим свободного бега запущен");
@@ -2319,6 +2354,11 @@ script:
     then:
       - if:
           condition:
+            lambda: 'return treadmill_console::enabled();'
+          then:
+            - script.stop: start_calibration
+      - if:
+          condition:
             lambda: 'return id(motor_running) || id(treadmill_running) || id(pause_active) || id(free_running_active) || id(stop_program).is_running();'
           then:
             - lambda: 'id(belt_calibration_status).publish_state("blocked_busy");'
@@ -2346,6 +2386,7 @@ script:
           id(calibration_min_distance) = 9999.0;  // Сбрасываем минимальное расстояние
           id(calibration_max_distance) = 0.0;    // Сбрасываем максимальное расстояние
           id(calibration_start_time) = millis(); // Запоминаем время начала
+          if (treadmill_console::blocked()) return;
           id(motor_running) = true;              // Запускаем мотор
           id(manual_stop) = false;               // Сбрасываем ручную остановку
           id(target_speed_goal) = 40;

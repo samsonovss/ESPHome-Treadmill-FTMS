@@ -182,7 +182,7 @@ number:
     id: board_ns3
     name: "Board NS3"
     min_value: 10
-    max_value: 100
+    max_value: 200
     step: 1
     mode: box
     entity_category: config
@@ -225,26 +225,26 @@ script:
       - delay: 400ms
       - lambda: |-
           treadmill_motor::board_acks.clear();
-          char b[24]; snprintf(b, sizeof(b), "[GC3:%03d]", (int) lroundf(id(board_gc3).state)); id(uart_bus).write_str(b);
+          char b[24]; snprintf(b, sizeof(b), "[GC3:%03d]", (int) lroundf(id(board_gc3).state)); if (!treadmill_console::blocked()) id(uart_bus).write_str(b);
       - delay: 200ms
-      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[NS1:%04d]", (int) lroundf(id(board_ns1).state)); id(uart_bus).write_str(b);'
+      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[NS1:%04d]", (int) lroundf(id(board_ns1).state)); if (!treadmill_console::blocked()) id(uart_bus).write_str(b);'
       - delay: 200ms
-      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[NS3:%04d]", (int) lroundf(id(board_ns3).state)); id(uart_bus).write_str(b);'
+      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[NS3:%04d]", (int) lroundf(id(board_ns3).state)); if (!treadmill_console::blocked()) id(uart_bus).write_str(b);'
       - delay: 200ms
-      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[WSIZE:%d]", (int) lroundf(id(board_wsize).state)); id(uart_bus).write_str(b);'
+      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[WSIZE:%d]", (int) lroundf(id(board_wsize).state)); if (!treadmill_console::blocked()) id(uart_bus).write_str(b);'
       - delay: 200ms
-      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[SPDMAX:%03d]", (int) lroundf(id(board_max_speed).state * 10)); id(uart_bus).write_str(b);'
+      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[SPDMAX:%03d]", (int) lroundf(id(board_max_speed).state * 10)); if (!treadmill_console::blocked()) id(uart_bus).write_str(b);'
       - delay: 200ms
-      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[SPDMIN:%02d]", (int) lroundf(id(board_min_speed).state * 10)); id(uart_bus).write_str(b);'
+      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[SPDMIN:%02d]", (int) lroundf(id(board_min_speed).state * 10)); if (!treadmill_console::blocked()) id(uart_bus).write_str(b);'
       - delay: 200ms
-      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[INCMAX:%d]", (int) lroundf(id(board_max_incline).state)); id(uart_bus).write_str(b);'
+      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[INCMAX:%d]", (int) lroundf(id(board_max_incline).state)); if (!treadmill_console::blocked()) id(uart_bus).write_str(b);'
       - delay: 200ms
       - if:
           condition:
             lambda: 'return with_fadj;'
           then:
             - lambda: |-
-                id(uart_bus).write_str("[FADJ]");
+                if (!treadmill_console::blocked()) id(uart_bus).write_str("[FADJ]");
                 treadmill_motor::zt_min = treadmill_motor::zt_max = -1; treadmill_motor::zt_flag = 0;
                 treadmill_motor::cal_active = true; treadmill_motor::cal_start = millis();
                 ESP_LOGW("motor", "Incline auto-calibration started (console sequence)");
@@ -255,7 +255,7 @@ script:
           condition:
             lambda: 'return treadmill_motor::board_acks.find("GC3:") == std::string::npos;'
           then:
-            - lambda: 'char b[24]; snprintf(b, sizeof(b), "[GC3:%03d]", (int) lroundf(id(board_gc3).state)); id(uart_bus).write_str(b); ESP_LOGW("motor", "GC3 not echoed, resent");'
+            - lambda: 'char b[24]; snprintf(b, sizeof(b), "[GC3:%03d]", (int) lroundf(id(board_gc3).state)); if (!treadmill_console::blocked()) id(uart_bus).write_str(b); ESP_LOGW("motor", "GC3 not echoed, resent");'
             - delay: 500ms
       - lambda: |-
           treadmill_motor::svc_busy = false;

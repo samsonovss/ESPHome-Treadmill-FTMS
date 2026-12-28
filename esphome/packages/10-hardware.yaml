@@ -1,6 +1,6 @@
 i2c:
-  sda: GPIO12
-  scl: GPIO11
+  sda: "GPIO${pin_i2c_sda}"
+  scl: "GPIO${pin_i2c_scl}"
   scan: true
   id: bus_a
   frequency: 400kHz
@@ -8,7 +8,7 @@ i2c:
 # DS18B20 motor temperature sensor bus.
 one_wire:
   - platform: gpio
-    pin: 21
+    pin: "GPIO${pin_temperature}"
 
 uart:
 # --- UART BUS: плата беговой дорожки ---
@@ -39,10 +39,10 @@ uart:
 #   - Для постоянной работы он не нужен, достаточно interval + парсер.
   - id: uart_bus
     tx_pin: 
-      number: GPIO17
+      number: "GPIO${pin_motor_tx}"
       inverted: false
     rx_pin: 
-      number: GPIO18
+      number: "GPIO${pin_motor_rx}"
       mode: 
         input: true
         pullup: true

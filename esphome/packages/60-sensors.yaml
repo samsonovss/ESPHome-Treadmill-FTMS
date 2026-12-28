@@ -683,11 +683,11 @@ sensor:
 
 # Raw Treadmill Data — счётчик импульсов энкодера (GPIO16).
 # Считает фронты (rising_edge), фильтр 13 мкс от дребезга.
-# Публикует частоту импульсов (pulses/s) каждые 250 мс.
+# pulse_counter выдаёт импульсы/мин каждые 250 мс.
 # Используется как источник для расчёта скорости.
   - platform: pulse_counter
     pin:
-      number: GPIO16
+      number: "GPIO${pin_fc33}"
       mode:
         input: true
         pullup: true
@@ -695,7 +695,7 @@ sensor:
     id: treadmill_raw_data
     # Raw encoder pulses (4x/s): needed only by "Treadmill Speed Motor"; not sent to HA/web to cut Wi-Fi traffic.
     internal: true
-    unit_of_measurement: "pulses/s"
+    unit_of_measurement: "pulses/min"
     accuracy_decimals: 0
     update_interval: 250ms
     count_mode:
@@ -703,7 +703,6 @@ sensor:
       falling_edge: DISABLE
     internal_filter: 13us
     entity_category: diagnostic
-
 
 # Treadmill Speed Motor — фактическая скорость по данным энкодера.
 # Рассчитывается из частоты импульсов с учётом окружности вала и редуктора.
@@ -716,11 +715,6 @@ sensor:
     unit_of_measurement: "km/h"
     accuracy_decimals: 1
     lambda: |-
-      float rc = id(speed_sensor_roller_mm).state / 1000.0f;   // 12.10: number вместо global
-      float pulses_per_rotation = id(speed_sensor_ppr).state;
-      float gr_r = id(speed_sensor_gear_ratio).state;
-      float corr = id(speed_sensor_correction).state / 100.0f;
-      if (!(corr > 0)) corr = 1.0f;
       float raw_pulses = id(treadmill_raw_data).state;
       if (raw_pulses == 0.0) {
         if (id(treadmill_running)) {
@@ -731,10 +725,11 @@ sensor:
         }
         return 0.0;
       }
-      float speed_kph = (rc > 0 && pulses_per_rotation > 0 && gr_r > 0) ? (raw_pulses / pulses_per_rotation / gr_r) * rc * 3.6f * corr : 0.0f;
+      // Movement is detected even before the encoder scale is configured.
       id(treadmill_running) = true;
       id(run_stopped_timer) = 0;
-      return speed_kph;
+      const auto geometry = fc33_calibration::Mechanics::unpack(id(fc33_geometry));
+      return geometry.speed(raw_pulses);  // NaN if geometry is unavailable
     update_interval: 1s
     icon: "mdi:run"
     # filters:

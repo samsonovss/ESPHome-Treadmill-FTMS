@@ -3,6 +3,6 @@ uart:
   # Используется для связи с дисплеем Nextion.
   # Скорость — 921600 бод, только передача/приём команд дисплея.
   - id: uart_0
-    rx_pin: GPIO1
-    tx_pin: GPIO2
+    rx_pin: "GPIO${pin_nextion_rx}"
+    tx_pin: "GPIO${pin_nextion_tx}"
     baud_rate: 921600

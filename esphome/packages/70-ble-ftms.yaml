@@ -193,7 +193,17 @@ ble_client:
 #
 # В результате ESP32 выступает как полноценный FTMS-тренажёр: внешние приложения могут
 # подключаться, управлять скоростью и наклоном, получать телеметрию в реальном времени.
+esphome:
+  on_boot:
+    - priority: 550
+      then:
+        - lambda: |-
+            id(ftms_ble_server).set_session_lock([]() -> bool {
+              return id(treadmill_running) || id(motor_running) || id(pause_active) || id(free_running_active);
+            });
+
 esp32_ble_server:
+  id: ftms_ble_server
   # === BEGIN EXPERIMENTAL_KICKR_RUN ===
   # Zwift может открывать отдельные BLE-подключения для RUN SPEED и CONTROLLABLE.
   max_clients: 2
@@ -226,15 +236,11 @@ esp32_ble_server:
         tag: KICKR_RUN
         level: INFO
         format: "BLE server client disconnected"
-    - globals.set:
-        id: ble_client_connected
-        value: 'false'
-    - globals.set:
-        id: ftms_control_granted
-        value: 'false'
-    - text_sensor.template.publish:
-        id: ble_server_status
-        state: "Отключен"
+    - lambda: |-
+        if (id(ftms_ble_server).get_client_count() != 0) return;
+        id(ble_client_connected) = false;
+        id(ftms_control_granted) = false;
+        id(ble_server_status).publish_state("Отключен");
   services:
     # Device Information profile for the virtual KICKR RUN.
     - uuid: "180A"
@@ -357,7 +363,7 @@ esp32_ble_server:
                          isnan(id(temp).state) ||
                          id(temp).state >= id(overheat_stop_temperature).state);
 
-                    if (id(manual_stop) || overheat_blocked) {
+                    if (id(manual_stop) || overheat_blocked || (!id(motor_running) && !treadmill_console::ready())) {
                       result_code = 0x05;  // Control Not Permitted
                       ESP_LOGW("FTMS", "Start отклонён защитой");
                     } else if (id(motor_running)) {

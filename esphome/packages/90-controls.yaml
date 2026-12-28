@@ -543,54 +543,6 @@ number:
     unit_of_measurement: "s"
     initial_value: 0.6
 
-# --- Датчик скорости FC-33 (12.10): механика и поправка, раньше были зашиты в globals ---
-# Treadmill Speed Motor = импульсы/с / импульсы_на_оборот / передаточное × окружность × 3.6 × поправка/100
-  - platform: template
-    name: "Speed Sensor Correction"
-    id: speed_sensor_correction
-    optimistic: true
-    restore_value: yes
-    min_value: 80
-    max_value: 120
-    step: 0.5
-    initial_value: 100
-    unit_of_measurement: "%"
-    entity_category: config
-
-  - platform: template
-    name: "Speed Sensor Roller Circumference"
-    id: speed_sensor_roller_mm
-    optimistic: true
-    restore_value: yes
-    min_value: 50
-    max_value: 1000
-    step: 0.1
-    initial_value: 276.3
-    unit_of_measurement: "мм"
-    entity_category: config
-
-  - platform: template
-    name: "Speed Sensor Gear Ratio"
-    id: speed_sensor_gear_ratio
-    optimistic: true
-    restore_value: yes
-    min_value: 1
-    max_value: 500
-    step: 0.1
-    initial_value: 74.5
-    entity_category: config
-
-  - platform: template
-    name: "Speed Sensor Pulses Per Rotation"
-    id: speed_sensor_ppr
-    optimistic: true
-    restore_value: yes
-    min_value: 1
-    max_value: 1000
-    step: 1
-    initial_value: 144
-    entity_category: config
-
 # Кнопки на поручнях (12.10): шаг физических кнопок скорости и наклона (GPIO 13/14, 9/10)
   - platform: template
     name: "Handrail Speed Step"

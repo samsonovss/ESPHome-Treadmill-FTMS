@@ -1,4 +1,5 @@
 #include "ble_server.h"
+#include <cstring>
 
 #include "esphome/components/esp32_ble/ble.h"
 #include "esphome/core/log.h"
@@ -35,6 +36,7 @@ void BLEServer::loop() {
   }
   switch (this->state_) {
     case RUNNING: {
+      this->sync_session_();
       // Start all services that are pending to start
       if (!this->services_to_start_.empty()) {
         size_t write_idx = 0;
@@ -167,26 +169,77 @@ void BLEServer::dispatch_callbacks_(CallbackType type, uint16_t conn_id) {
   }
 }
 
+// Keep only the inbound peers present at workout start. No dynamic allocation.
+void BLEServer::sync_session_() {
+  const bool active = session_lock_ && session_lock_();
+  if (active != session_active_) {
+    session_active_ = active;
+    allowed_count_ = active ? client_count_ : 0;
+    std::memcpy(allowed_, peers_, allowed_count_ * sizeof(esp_bd_addr_t));
+  }
+  if (!is_running()) return;
+  const bool advertise = !active || client_count_ < allowed_count_;
+  if (advertise == advertising_requested_) return;
+  advertising_requested_ = advertise;
+  if (advertise) parent_->advertising_start();
+  else parent_->advertising_stop();
+}
+
+bool BLEServer::admit_(const uint8_t *address) const {
+  if (client_count_ >= max_clients_) return false;
+  if (!session_active_) return true;
+  unsigned slots = 0;
+  for (uint8_t i = 0; i < allowed_count_; ++i)
+    if (std::memcmp(allowed_[i], address, sizeof(esp_bd_addr_t)) == 0) ++slots;
+  for (uint8_t i = 0; i < client_count_; ++i)
+    if (std::memcmp(peers_[i], address, sizeof(esp_bd_addr_t)) == 0 && slots) --slots;
+  return slots != 0;
+}
+
 void BLEServer::gatts_event_handler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if,
                                     esp_ble_gatts_cb_param_t *param) {
   switch (event) {
     case ESP_GATTS_CONNECT_EVT: {
+      if (param->connect.link_role == 0) return;  // Outbound HR client.
+      sync_session_();
+      if (find_client_index_(param->connect.conn_id) >= 0) return;
+      if (!admit_(param->connect.remote_bda)) {
+        esp_ble_gatts_close(gatts_if_, param->connect.conn_id);
+        return;
+      }
+      std::memcpy(peers_[client_count_], param->connect.remote_bda, sizeof(esp_bd_addr_t));
       ESP_LOGD(TAG, "BLE Client connected");
       this->add_client_(param->connect.conn_id);
+      sync_session_();
       // Resume advertising so additional clients can discover and connect
-      if (this->client_count_ < this->max_clients_) {
+      if (advertising_requested_ && this->client_count_ < this->max_clients_) {
         this->parent_->advertising_refresh();
       }
       this->dispatch_callbacks_(CallbackType::ON_CONNECT, param->connect.conn_id);
       break;
     }
     case ESP_GATTS_DISCONNECT_EVT: {
+      sync_session_();
+      if (find_client_index_(param->disconnect.conn_id) < 0) {
+        if (advertising_requested_ && client_count_ < max_clients_) parent_->advertising_refresh();
+        return;
+      }
       ESP_LOGD(TAG, "BLE Client disconnected");
       this->remove_client_(param->disconnect.conn_id);
-      this->parent_->advertising_refresh();
+      sync_session_();
+      if (advertising_requested_) this->parent_->advertising_refresh();
       this->dispatch_callbacks_(CallbackType::ON_DISCONNECT, param->disconnect.conn_id);
       break;
     }
+    case ESP_GATTS_WRITE_EVT:
+      if (find_client_index_(param->write.conn_id) < 0) return;
+      break;
+    case ESP_GATTS_EXEC_WRITE_EVT:
+      if (find_client_index_(param->exec_write.conn_id) < 0) return;
+      break;
+    case ESP_GATTS_READ_EVT:
+      if (find_client_index_(param->read.conn_id) < 0) return;
+      break;
     case ESP_GATTS_REG_EVT: {
       this->gatts_if_ = gatts_if;
       this->registered_ = true;
@@ -227,6 +280,7 @@ void BLEServer::remove_client_(uint16_t conn_id) {
   if (index >= 0) {
     // Replace with last element and decrement count (client order not preserved)
     this->clients_[index] = this->clients_[--this->client_count_];
+    if (index != client_count_) std::memcpy(peers_[index], peers_[client_count_], sizeof(esp_bd_addr_t));
   }
 }
 

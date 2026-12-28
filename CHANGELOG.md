@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.0.0-beta.18
+
+### English
+
+- **Interface:** redesigned the workout screens, charts and dialogs for desktops, tablets and phones. Larger touch controls and improved portrait and landscape layouts.
+- **Training:** improved quick start, heart-rate workouts, HIIT and fartlek. Fixed phase labels and countdowns during warm-up, training and cool-down.
+- **Routes:** added a full-screen running map with an adaptive camera, incline indicators and a full-screen route editor. Improved manual speed and heart-rate zone selection.
+- **Route progress:** resuming a paused route no longer takes you back to the start. Warm-up distance no longer advances the route.
+- **Profiles:** age is calculated from date of birth. Each profile can remember a heart-rate monitor, and multiple profiles can share one monitor.
+- **History and progress:** redesigned workout details, splits, heart-rate zones, calendar and goals. Added full-screen maps for saved workouts and fixed month navigation.
+- **Workout archive:** an empty CSV left by an interrupted recording no longer blocks new recordings after reboot. History and progress skip entries without a summary and load the remaining workouts. Original files are preserved.
+- **FC-33 speed sensor:** an illustrated setup now uses measured drive dimensions and the encoder slot count. The old percentage correction no longer applies. Check your measurements after updating if you used a correction other than 100%.
+- **Connectivity:** improved recovery after a lost web connection and handling of additional Bluetooth connections during workouts.
+- **PWA:** fixed local icon loading and separated standard and maskable icons for Chrome on Android and Windows.
+- **Custom builds:** select the board pinout, console module and display independently. Custom pinouts and builds without the console module skip the official firmware update feed.
+- **YPOO YP-M2352 (experimental):** enable the original console under Settings → Consoles, then reboot. Adds start/stop, speed and incline sync, a live console dashboard with input diagnostics and safety-key alerts. Removing the key or losing the link requests a pause. Disabled by default. Tested in simulation only; keep the independent hardware cutoff.
+
+### Русский
+
+- **Интерфейс:** переработаны экраны тренировок, графики и диалоги для компьютеров, планшетов и телефонов. Кнопки стали крупнее, улучшена вёрстка в обеих ориентациях.
+- **Тренировки:** обновлены быстрый старт, пульсовые программы, HIIT и фартлек. Исправлено отображение этапов и обратного отсчёта при разминке, основной тренировке и заминке.
+- **Маршруты:** добавлены полноэкранная карта во время бега, адаптивная камера, индикация наклона и полноэкранный редактор. Улучшен выбор ручной скорости и пульсовой зоны.
+- **Прохождение маршрута:** после паузы бег продолжается с прежней точки. Дистанция разминки не сдвигает бегуна по маршруту.
+- **Профили:** возраст рассчитывается по дате рождения. За каждым профилем можно закрепить пульсометр, в том числе один на нескольких пользователей.
+- **История и прогресс:** обновлены отчёты, отрезки, пульсовые зоны, календарь и цели. Добавлены полноэкранные карты завершённых тренировок, исправлена навигация по месяцам.
+- **Архив тренировок:** пустой CSV после прерванной записи больше не мешает записывать новые тренировки после перезагрузки. История и прогресс пропускают записи без сводки и загружают остальные тренировки. Исходные файлы сохраняются.
+- **Датчик скорости FC-33:** настройка по схеме с размерами деталей привода и числом прорезей диска. Процентная поправка больше не применяется. Если она отличалась от 100 %, после обновления проверьте размеры.
+- **Подключение:** улучшены восстановление связи с веб-интерфейсом и обработка дополнительных Bluetooth-подключений во время тренировки.
+- **PWA:** исправлена загрузка локальных иконок. Для Chrome на Android и Windows разделены обычные и адаптивные иконки.
+- **Самостоятельная сборка:** распиновка платы, модуль консоли и дисплей выбираются независимо. Для своей распиновки и сборок без модуля консоли публичный канал обновлений отключён.
+- **YPOO YP-M2352 (экспериментально):** штатная консоль включается в «Настройки → Консоли» после перезагрузки. Добавлены старт и остановка, синхронизация скорости и наклона, панель состояния с открытой диагностикой сигналов и предупреждения о ключе. При снятии ключа или потере связи подаётся команда паузы. По умолчанию выключено. Проверено только на имитаторе; независимую аппаратную защиту необходимо сохранить.
+
 ## 1.0.0-beta.17 (display 1.0.5)
 
 - Ship seven offline web UI languages: Russian, English, Japanese, Simplified Chinese, Brazilian Portuguese, Vietnamese and Spanish.

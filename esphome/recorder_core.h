@@ -249,16 +249,16 @@ class Engine {
     id=i;timer=elapsed=distance=hrsum=speedsum=gradesum=maxhr=0;samples=hrcount=running_samples=0;start_epoch=end_epoch=0;wall_valid=true;cal=NAN;max_level=max_grade=NAN;program[0]=0;route[0]=0;
     zero_grade=0;fat_kcal=met_avg=vo2_avg=p_weight=p_age=p_hrmax=NAN;p_male=-1;profile_id[0]=profile_name[0]=0;reset_insights();double pt=NAN,pd=NAN,pg=NAN,ph=NAN;int pz=-1;
     FILE *meta=fopen(path(i,"meta").c_str(),"rb");if(meta){{int k=fscanf(meta,"%f %f %f",&max_level,&max_grade,&zero_grade);if(k<2){max_level=max_grade=NAN;}if(k<3)zero_grade=0;}if(ferror(meta))error="recovery_metadata_read_failed";if(fclose(meta)!=0)error="recovery_metadata_close_failed";}else if(errno!=ENOENT)error="recovery_metadata_open_failed";
-    char line[768]; bool header=fgets(line,sizeof line,f)&&strcmp(line,COLUMNS)==0;
+    char line[768]; bool malformed=false; bool header=fgets(line,sizeof line,f)&&strcmp(line,COLUMNS)==0;
     while(header&&fgets(line,sizeof line,f)) {
       if(!strchr(line,'\n')) { // Ignore incomplete trailing row; overlong non-final rows are corruption.
-        if(!feof(f)) error="recovery_partial_or_overlong_row";
+        if(!feof(f)) malformed=true;
         break;
       }
       // CSV tokenizer supporting quoted programs, doubled quotes, fixed columns.
       char fields[13][128]{};int col=0,pos=0;bool quote=false,bad=false;
       for(size_t k=0;line[k]&&line[k]!='\n';k++){char x=line[k];if(x=='"'){if(quote&&line[k+1]=='"'){k++;x='"';}else{quote=!quote;continue;}}else if(x==','&&!quote){if(++col>=13){bad=true;break;}pos=0;continue;}if(pos>=127){bad=true;break;}fields[col][pos++]=x;}
-      if(bad||quote||col!=12) {error="recovery_invalid_row";break;}
+      if(bad||quote||col!=12) {malformed=true;break;}
       // compact rows (17.10): empty cell = previous value; empty time_s = elapsed; empty timestamp = last one + elapsed delta
       {static char prev[13][128];static double pep,pel;if(samples==0){memset(prev,0,sizeof prev);pep=NAN;pel=NAN;}
        const double el=fields[12][0]?strtod(fields[12],nullptr):NAN;
@@ -271,7 +271,11 @@ class Engine {
       {double t=val(5),d=val(4);if(std::isfinite(pt)&&std::isfinite(t)&&t>pt){if(std::isfinite(ph)&&ph>0&&pz>=0&&pz<=5)zone_sec[pz]+=t-pt;if(std::isfinite(pg)&&pg>0&&std::isfinite(pd)&&std::isfinite(d)&&d>pd)ascent+=(d-pd)*1000.0*pg/100.0;}
        pt=t;pd=d;pg=val(3);ph=h;pz=fields[9][0]?atoi(fields[9]):-1;int tz=fields[11][0]?atoi(fields[11]):0;if(tz>=1&&tz<=5)target_zone=tz;}if(samples==0)snprintf(program,sizeof program,"%.63s",fields[8]);samples++;
     }
-    bool ok=!ferror(f);if(fclose(f)!=0)ok=false;if(!header||!ok){error="recovery_read_failed";return;}write_summary(true);
+    bool ok=!ferror(f);if(fclose(f)!=0)ok=false;if(!ok){error="recovery_read_failed";return;}
+    // An interrupted create can leave an empty file. Never delete or reuse its ID.
+    // Invalid content is local to this workout; real filesystem errors remain fatal.
+    if(!header || malformed || !samples) return;
+    write_summary(true);
   }
 };
 }

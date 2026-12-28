@@ -116,19 +116,13 @@ const DeviceSettings={mount({root,controls,t,lang}){
    {note:"settings.speed.note.optical_sensor_on_the_motor_shaft"},
    ['switch','Speed Correction Mode',"settings.entity.speed_correction_mode.label",'',0,"settings.entity.speed_correction_mode.hint"],
    ['select','Speed Correction Profile',"settings.entity.speed_correction_profile.label",'',0,"settings.entity.speed_correction_profile.hint"],
-   ['number','Speed Sensor Correction',"settings.entity.speed_sensor_correction.label","settings.unit.percent",0,"settings.entity.speed_sensor_correction.hint"],
-   {custom:'fc33help'},
    ['sensor','Treadmill Speed Motor',"settings.entity.treadmill_speed_motor.label","settings.unit.row_km_h",1,'',{dec:1}],
    ['sensor','Treadmill Speed',"settings.entity.treadmill_speed.label","settings.unit.row_km_h",1,'',{dec:1}],
-   {fold:"settings.speed.fold.mechanics"},
-   {note:"settings.speed.note.for_builds_on_another_treadmill_speed"},
-   ['number','Speed Sensor Roller Circumference',"settings.entity.speed_sensor_roller_circumference.label","settings.unit.row_mm",0,"settings.entity.speed_sensor_roller_circumference.hint"],
-   ['number','Speed Sensor Gear Ratio',"settings.entity.speed_sensor_gear_ratio.label",'',0,"settings.entity.speed_sensor_gear_ratio.hint"],
-   ['number','Speed Sensor Pulses Per Rotation',"settings.entity.speed_sensor_pulses_per_rotation.label",'',0,"settings.entity.speed_sensor_pulses_per_rotation.hint"],
-   {custom:'mechdef'}]],
+   {sec:"settings.speed.sec.mechanics"},
+   {custom:'geometry'}]],
   ['belt','<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M7 8h10M7 15h10"/>',"settings.tab.belt","settings.tab.belt.description",[
    {custom:'belt'},
-   {sec:"settings.belt.sec.runfree"},
+   {sec:"settings.belt.sec.runfree"},{custom:"runfreeStart"},
    ['number','Free Run Step',"settings.entity.free_run_step.label","settings.unit.row_km_h",0,"settings.entity.free_run_step.hint"],
    ['number','Free Run Accel Delay',"settings.entity.free_run_accel_delay.label","settings.unit.row_seconds",0,"settings.entity.free_run_accel_delay.hint"],
    {sec:"settings.belt.sec.zones"},
@@ -139,7 +133,7 @@ const DeviceSettings={mount({root,controls,t,lang}){
    ['number','Treadmill Real Grade At Zero',"settings.entity.treadmill_real_grade_at_zero.label","settings.unit.percent",0,"settings.entity.treadmill_real_grade_at_zero.hint"],
    ['number','Treadmill Real Grade At Maximum',"settings.entity.treadmill_real_grade_at_maximum.label","settings.unit.percent",0,"settings.entity.treadmill_real_grade_at_maximum.hint"],
    {custom:'inccalc'},
-   {fold:"settings.incline.fold.advanced"},
+   {sec:"settings.incline.fold.advanced"},
    ['number','Treadmill Maximum Incline Level',"settings.entity.treadmill_maximum_incline_level.label",'',0,"settings.entity.treadmill_maximum_incline_level.hint"]]],
   ['handrail','<rect x="9" y="3" width="6" height="18" rx="3"/><path d="M12 7v4M10 9h4M10 16h4"/>',"settings.tab.handrail","settings.tab.handrail.description",[
    ['number','Handrail Speed Step',"settings.entity.handrail_speed_step.label","settings.unit.row_km_h",0,"settings.entity.handrail_speed_step.hint"],
@@ -161,6 +155,8 @@ const DeviceSettings={mount({root,controls,t,lang}){
    {custom:'motorcmd'},
    {custom:'listen'},
    {custom:'incstep'}]],
+  ['consoles','<rect x="2" y="4" width="20" height="14" rx="3"/><path d="M6 8h12v3H6zM6 14.5h2m8 0h2M9 21h6m-3-3v3"/><circle cx="12" cy="14.5" r=".75"/>',"settings.tab.consoles","settings.tab.consoles.description",[
+   ['switch','YPOO Console',"settings.ypoo.label",'',0,"settings.ypoo.hint"]]],
   ['safety','<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/>',"settings.tab.safety","settings.tab.safety.description",[
    {sec:"settings.safety.sec.vl53l1x_tof400c_position_sensor"},
    ['switch','Safety stop',"settings.entity.safety_stop.label",'',0,"settings.entity.safety_stop.hint"],
@@ -187,8 +183,9 @@ const DeviceSettings={mount({root,controls,t,lang}){
  const SH=(n,h)=>{if(n.__h!==h){n.__h=h;n.innerHTML=h;}};const ST=(n,t)=>{t=String(t??'');if(n.textContent!==t)n.textContent=t;}; // keep text selection: write only on change (12.10)
 const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(html!=null)n.innerHTML=html;return n;};
  const TXT=[],tx=(n,id,...args)=>{TXT.push([n,id,args]);return n;};
- const LK='tm.settings.tab';let active=(()=>{try{const v=localStorage.getItem(LK);return v==='user'?'hr':v||'hr';}catch{return 'hr';}})(),busy=false;
+ const LK='tm.settings.tab';let active=(()=>{try{const v=localStorage.getItem(LK);return v==='user'?'hr':v==='fc33'?'speed':v||'hr';}catch{return 'hr';}})(),busy=false;
  const wrap=el('div','ds'),banner=el('div','ds-banner'),tabs=el('nav','ds-tabs'),body=el('div','ds-body');root.prepend(wrap);wrap.append(banner,tabs,body);
+
  let selectedProfile=null,profileReady=false,profileSync=false;
  const beltEntity=()=>ent('text_sensor','Belt Calibration Status');
  const readCal=()=>readBeltCalibration(beltEntity()?.value??beltEntity()?.state);
@@ -218,18 +215,86 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
    minus.onclick=()=>bump(-1);plus.onclick=()=>bump(1);inp.oninput=()=>{row.dirty=true;row.state='';if(beltSettings.has(name))paint();};inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commit();}if(e.key==='Escape'){row.dirty=false;inp.blur();paint();}};inp.onblur=()=>commit();
    st.append(minus,inp,u,plus);ctl.append(st);row.inp=inp;row.btns=[minus,plus];}
   ctl.append(row.stat);r.append(txt,ctl);row.box=r;if(opt.hidden)r.hidden=true;list.append(r);rows.push(row);}
+ // Keep the normal settings write/acknowledgement path and a stable switch across SSE paints.
+ function mountYpoo(card,row){
+  card.innerHTML=`<style>
+#yp{--c:#57d9ac;--m:#9eafc1;--l:#2a3542;color:#edf4fd;background:#12171e;font:15px/1.4 system-ui,sans-serif;container-type:inline-size;text-align:left;overflow:hidden;border-radius:15px}#yp *{box-sizing:border-box}#yp[data-s=off]{--c:#99a8ba}#yp[data-s=key],#yp[data-s=lost]{--c:#ff937b}#yp .ybody{padding:21px 24px}#yp .yflex,#yp .yrow{display:flex;align-items:center;gap:12px}#yp .yflex{justify-content:space-between}#yp .yk{font-size:11px;letter-spacing:1.55px;font-weight:700;color:var(--m);text-transform:uppercase}#yp .yb{font-size:11px;letter-spacing:.3px;background:#302a20;color:#edbe78;border:1px solid #58422a;border-radius:6px;padding:3px 7px;vertical-align:middle;white-space:nowrap}#yp .yt{font-size:23px;font-weight:720;letter-spacing:-.6px;line-height:1.35;margin:5px 0}#yp .ys{font-size:13px;color:var(--m);line-height:1.45}#yp button{appearance:none;cursor:pointer;font:inherit;color:inherit;border:0;background:none;min-height:44px;padding:0;touch-action:manipulation}#yp button:focus-visible{outline:2px solid #72baff;outline-offset:2px}#yp #ysw{flex:none;display:flex;align-items:center;gap:10px;font-weight:600}#yp #ysw i{display:block;width:60px;height:34px;padding:4px;border-radius:30px;background:#39bc91}#yp #ysw i:after{content:'';display:block;width:26px;height:26px;border-radius:50%;background:white;transform:translateX(26px);transition:transform .18s}#yp #ysw[aria-checked=false] i{background:#374351}#yp #ysw[aria-checked=false] i:after{transform:none}#yp .ynet{display:flex;align-items:center;justify-content:center;padding:18px 5% 15px;background:radial-gradient(ellipse at 50% 0,#1a2938,transparent 71%),#0c1118;border:1px solid var(--l);border-radius:14px;margin:17px 0 12px}#yp .ynode{display:grid;justify-items:center;gap:6px;font-weight:600;font-size:14px;min-width:88px}#yp .ynode svg{width:74px;height:49px;stroke:#b9cee4;fill:#15202e;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}#yp .ynode svg .accent{stroke:var(--c);fill:none}#yp .yline{height:2px;background:var(--c);flex:1;position:relative;margin:0 10px 24px;opacity:.85}#yp .yline:before,#yp .yline:after{position:absolute;content:'';width:8px;height:8px;top:-3px;border:solid var(--c);border-width:0 2px 2px 0;transform:rotate(135deg)}#yp .yline:after{right:0;transform:rotate(-45deg)}#yp .yline.screen,#yp[data-s=off] .yline,#yp[data-s=lost] .yline{background:none;border-top:2px dashed #536578;--c:#536578}#yp .ycards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}#yp .yc{background:#0d1219;border:1px solid var(--l);border-radius:12px;padding:13px 14px;min-width:0}#yp .yc svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}#yp .yc .yrow{gap:7px;font-size:13px;color:#a8b7c8}#yp .yc b{font-size:16px;display:block;margin-top:8px;line-height:1.2;color:var(--v,#9eafc1)}#yp .yc svg{color:var(--v,#9eafc1)}#yp .yalert{border-left:3px solid var(--c);margin:14px 0 19px;padding:2px 12px;font-size:14px;line-height:1.5;color:#d5e0ec}#yp .ygroup{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;margin-top:8px}#yp .yg{display:flex;align-items:center;min-height:46px;gap:9px;border-top:1px solid var(--l);font-size:14px}#yp .yg code{font:600 12px ui-monospace,monospace;color:#adcae9;background:#1d2937;padding:4px 6px;border-radius:5px;flex:none}#yp .yg small{margin-left:auto;font-size:13px;white-space:nowrap;color:var(--m)}#yp .yg .good{color:#57d9ac}#yp .yg .bad{color:#ff937b}#yp .yinfo{font-size:13px;color:var(--m);border-top:1px solid var(--l);padding-top:12px}#yp .yinfo strong{color:#cadef2} @container (max-width:740px){#yp .ycards{grid-template-columns:1fr 1fr}#yp .ygroup{grid-template-columns:1fr}#yp .ybody{padding:16px}#yp .yc{padding:12px}#yp #ysw span{display:none}}@container (max-width:490px){#yp .ynet{padding:14px 6px}#yp .ynode{min-width:60px;font-size:12px}#yp .ynode svg{width:58px;height:41px}#yp .yline{margin-inline:4px}#yp .yt{font-size:19px}#yp .yb{display:table;margin-top:5px}#yp .yc .yrow{font-size:12px;gap:4px}#yp .yc b{font-size:14px}#yp .yc svg{width:18px;height:18px}#yp .yc{padding:10px 8px}#yp .ycards{gap:7px}#yp .ybody{padding:13px}#yp .yg{font-size:13px;gap:6px}#yp .yg small{font-size:12px}#yp .yflex{gap:5px}}
+#yp .yg{flex-wrap:wrap}#yp .yc,#yp .yflex>div{min-width:0;overflow-wrap:anywhere}#yp .yc b{white-space:normal}#yp #ysw{min-height:44px}#yp #ysw:disabled{opacity:.65;cursor:default}#yp .yerror{color:#ff937b}#yp .ynode{overflow-wrap:anywhere}#yp .yrow svg{flex:none}#yp .yrow{flex-wrap:wrap}</style>
+<div id="yp" data-s="off"><div class="ybody"><div class="yflex"><div><div class="yk"><span data-y="label"></span></div><div class="yt">YPOO YP-M2352 &nbsp;<span class="yb"><span data-y="beta"></span></span></div></div><div class="ycontrol"></div></div><div class="ys" data-y="hint"></div><div class="yerror" role="status"></div>
+<div class="ynet"><div class="ynode"><svg viewBox="0 0 80 54"><path d="M11 5h58l6 29-8 9H13l-8-9z"/><rect x="16" y="11" width="48" height="16" rx="3"/><path class="accent" d="M21 21h7l4-6 6 9 5-6h15M17 34h7m32 0h7"/><circle cx="40" cy="35" r="4" class="accent"/><path d="M23 43v6m34-6v6M13 49h54"/></svg><span data-y="console"></span></div><div class="yline"></div><div class="ynode"><svg viewBox="0 0 80 54"><rect x="19" y="5" width="42" height="44" rx="5"/><path d="M13 12h6m-6 8h6m-6 8h6m-6 8h6m-6 8h6m42-32h6m-6 8h6m-6 8h6m-6 8h6m-6 8h6"/><path class="accent" d="M27 15v-5h6v5h6v-5h6v5h7M29 22h22v18H29zM35 28h10m-10 6h6"/></svg>ESP32</div><div class="yline screen"></div><div class="ynode"><svg viewBox="0 0 80 54"><rect x="5" y="5" width="70" height="39" rx="5"/><rect x="11" y="10" width="58" height="28" rx="2"/><path d="M33 44v5h14v-5M26 49h28"/><path class="accent" d="M17 31l9-7 8 3 12-10 8 5 8-7M17 16h10"/></svg>Nextion *</div></div>
+<div class="ycards" aria-live="polite"></div><div class="yalert" role="status"></div>
+<div class="yk"><span data-y="inputs"></span></div><div class="ygroup yin"></div><div class="yk" style="margin-top:16px"><span data-y="outputs"></span></div><div class="ygroup yout"></div><div class="yinfo" data-y="note"></div></div>
+</div>`;
+  const y=card.querySelector('#yp'),q=s=>y.querySelector(s),sw=row.tg,T=k=>W('settings.ypoo.'+k);
+  for(const n of y.querySelectorAll('[data-y]'))tx(n,'settings.ypoo.'+n.dataset.y);
+  sw.className='';sw.id='ysw';sw.type='button';sw.append(el('span'),el('i'));q('.ycontrol').append(sw,row.stat);
+  row.box=y;row.hint=q('.yerror');row.hintKey='';
+  const icons=['M3 4h18v13H3z M9 21h6m-3-4v4M7 9h4m-4 4h10','M3 12V4h6v8a3 3 0 0 0 6 0V4h6v8a9 9 0 0 1-18 0M3 8h6m6 0h6','M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5','M4 20v-3m5 3v-8m5 8V8m5 12V4'];
+  const values=['console','key','state_sync','lines'].map((k,i)=>{
+   const box=el('div','yc'),label=el('div','yrow'),v=el('b');
+   label.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[i]}"/></svg>`;
+   label.append(tx(el('span'),'settings.ypoo.'+k));box.append(label,v);q('.ycards').append(box);return v;
+  });
+  function port(group,pin,k,value=''){
+   const box=el('div','yg'),code=el('code'),v=el('small');ST(code,'GPIO '+pin);ST(v,value);
+   box.append(code,tx(el('span'),'settings.ypoo.'+k),v);q(group).append(box);return {code,v};
+  }
+  const wire=port('.yin',4,'data'),d5=port('.yin',5,'d5'),key=port('.yin',47,'key');
+  port('.yout',6,'heartbeat','38 Hz · 15.2 %');port('.yout',7,'button');port('.yout','40 / 39','speed','＋ / −');port('.yout','42 / 41','incline','＋ / −');
+  row.paintYpoo=(ok,on,v,st)=>{
+   const known=ok&&[true,false,'ON','OFF','on','off'].includes(v);
+   sw.disabled=!known||st!=='stopped'||!canEdit(row);sw.setAttribute('aria-label',T('label'));ST(sw.firstChild,known?W(on?'settings.on':'settings.off'):'—');
+   const status=ok?val('text_sensor','YPOO Status'):null,raw=ok?val('text_sensor','YPOO Input Status'):null;
+   const k=String(status??'').toLowerCase().replaceAll(' ','_'),valid=['off','ready','start','run','sync','sync_error','key','wait','error','reboot'].includes(k);
+   const a=valid&&!['off','error'].includes(k)&&/^GPIO(\d+) (HIGH|LOW) \| D5 ([\da-f]{2}|--) \| GPIO(\d+) ([\da-f]{8}|--)$/i.exec(raw||'');
+   const count=a?Number(a[3]!=='--')+Number(a[5]!=='--'):0,low=a&&a[2]==='LOW',bad=low||['key','error','sync_error'].includes(k)||raw==='I/O ERROR';
+   const good=!bad&&count===2&&['ready','run','sync','start'].includes(k),grey='#9eafc1',red='#ff937b',green='#57d9ac';
+   y.dataset.s=bad?'key':good?'ok':'off';
+   const metric=(i,text,color=grey)=>{ST(values[i],text);values[i].parentNode.style.setProperty('--v',color);};
+   const state=T(valid?'state_'+k:'unknown');metric(0,k==='run'?T('running'):state,bad?red:good?green:grey);
+   metric(1,a?(low?T('low'):'HIGH'):T('unknown'),low?red:grey);
+   metric(2,['run','sync','sync_error','off'].includes(k)?state:'—',k==='sync_error'?red:k==='run'&&good?green:grey);
+   metric(3,a?count+' / 2':'—',a&&count===2?green:grey);
+   ST(q('.yalert'),!ok?W('settings.offline'):low||k==='key'?T('state_key'):raw==='I/O ERROR'?T('state_error'):good?T('guard'):state);
+   ST(key.code,'GPIO '+(a?a[1]:47));ST(wire.code,'GPIO '+(a?a[4]:4));
+   for(const [port,index] of [[wire,5],[d5,3],[key,2]]){const text=a&&a[index]!=='--'?a[index]:'—';ST(port.v,text);port.v.className=text==='LOW'?'bad':text==='—'||index===2?'':'good';}
+  };
+ }
  for(const [id,icon,label,description,items]of G){
   const tb=el('button','ds-tab');tb.dataset.id=id;tb.append(el('span','ds-ico',SVG(icon)),tx(el('span'),label));tb.onclick=()=>{active=id;try{localStorage.setItem(LK,id);}catch{}paint();};tabs.append(tb);
   const card=el('section','ds-card');card.dataset.id=id;const head=el('header','ds-head');head.append(tx(el('h3'),label),tx(el('p'),description));if(id==='board')head.hidden=true;card.append(head); // Motor board: its own tabs replace the title (11.10)
   let list=el('div','ds-list'),info=el('div','ds-info');const info0=info;let host=card,tbar=null;card.append(list);
   for(const it of items){if(it.tab){if(!tbar){tbar=el('div','ds-ptabs');card.append(tbar);}const k=id+':'+tbar.children.length,pane=el('div','ds-pane'),b=tx(el('button','ds-ptab'),it.tab);b.type='button';pane.dataset.k=b.dataset.k=k;b.onclick=()=>{for(const x of card.querySelectorAll('.ds-ptab,.ds-pane'))x.classList.toggle('on',x.dataset.k===k);try{localStorage.setItem('tm.ptab.'+id,k);}catch{}};tbar.append(b);card.append(pane);host=pane;list=el('div','ds-list');info=el('div','ds-info');pane.append(list,info);continue;}if(it.fold){const d=el('details','ds-fold');d.append(tx(el('summary','ds-sec'),it.fold));list=el('div','ds-list');info=el('div','ds-info');d.append(list,info);host.append(d);continue;}if(it.note){list.append(tx(el('p','ds-note'),it.note));continue;}if(it.custom){const c=el('div','ds-custom ds-'+it.custom);list.append(c);customs[it.custom]=c;continue;}
    if(it.sec){list=el('div','ds-list');info=el('div','ds-info');const h=el('h4','ds-sec');h.append(tx(el('span'),it.sec));host.append(h);if(it.help){const b=el('button','ds-help','?'),hc=el('div','ds-custom ds-helpbox');hc.hidden=true;b.type='button';b.onclick=()=>{hc.hidden=!hc.hidden;b.classList.toggle('on',!hc.hidden);};h.append(b);host.append(hc);customs[it.help]=hc;}host.append(list,info);continue;}if(id==='speed'&&Array.isArray(it))it[6]={...(it[6]||{}),live:1};mkRow(it,list,info);}
+  if(id==='consoles')mountYpoo(card,rows[rows.length-1]);
   if(tbar){card.classList.add('ds-tabbed');head.hidden=true;let k=null;try{k=localStorage.getItem('tm.ptab.'+id);}catch{}const all=[...tbar.children];(all.find(x=>x.dataset.k===k)||all[0]).click();}
   if(info0.children.length)card.append(tx(el('h4','ds-sec'),"settings.now"),info0);for(const x of card.querySelectorAll('.ds-info'))if(!x.children.length)x.remove();body.append(card);cards[id]=card;}
  // Side menu (11.10): settings sections grouped on the left instead of 12 pills in two rows
- {const GR=[["settings.treadmill",['speed','belt','incline','handrail','board','safety','maintenance']],["settings.training",['profile','hr','pulse','hrm','zwift']],["settings.tab.conn",['display','conn','diag','agents']]],all=[...tabs.children];
+ {const GR=[["settings.treadmill",['speed','belt','incline','handrail','board','consoles','safety','maintenance']],["settings.training",['profile','hr','pulse','hrm','zwift']],["settings.tab.conn",['display','conn','diag','agents']]],all=[...tabs.children];
   for(const [t,ids] of GR){const g=el('div','ds-grp');g.append(tx(el('div','ds-grpt'),t));for(const id of ids){const b=all.find(x=>x.dataset.id===id);if(b)g.append(b);}if(g.children.length>1)tabs.append(g);}
   const rest=all.filter(b=>!b.closest('.ds-grp'));if(rest.length){const g=el('div','ds-grp');g.append(...rest);tabs.append(g);}}
+ const drawerMQ=matchMedia('(max-width:743px), (min-width:744px) and (max-width:1100px) and (orientation:portrait), (min-width:744px) and (min-height:600px) and (orientation:landscape) and (any-pointer:coarse)');
+ const drawerTrigger=el('button','ds-drawer-trigger'),drawerCaption=el('span','ds-drawer-caption'),drawer=el('dialog','ds-drawer'),drawerHead=el('header','ds-drawer-head'),drawerTitle=tx(el('span'),'settings'),drawerClose=el('button','ds-drawer-close','×');
+ drawerTrigger.type=drawerClose.type='button';drawerTrigger.setAttribute('aria-haspopup','dialog');drawerTrigger.setAttribute('aria-expanded','false');drawer.id='ds-settings-drawer';drawerTrigger.setAttribute('aria-controls',drawer.id);drawerTitle.id='ds-settings-drawer-title';drawer.setAttribute('aria-labelledby',drawerTitle.id);drawerClose.setAttribute('aria-label','×');
+ drawerTrigger.append(el('span','ds-ico',SVG('<path d="M4 6h16M4 12h16M4 18h16"/>')),drawerCaption,el('span','ds-drawer-chevron','›'));drawerHead.append(drawerTitle,drawerClose);drawer.append(drawerHead);tabs.after(drawerTrigger);wrap.append(drawer);
+ function drawerRestore(){if(tabs.parentNode===drawer)drawerTrigger.before(tabs);drawerTrigger.setAttribute('aria-expanded','false');}
+ function drawerDismiss(){if(drawer.open)drawer.close();drawerRestore();}
+ drawerTrigger.onclick=()=>{if(!drawerMQ.matches||drawer.open)return;drawer.append(tabs);try{drawer.showModal();drawerTrigger.setAttribute('aria-expanded','true');tabs.querySelector('.ds-tab.on')?.scrollIntoView({block:'nearest'});}catch(e){drawerRestore();}};
+ drawerClose.onclick=drawerDismiss;drawer.addEventListener('close',()=>{drawerRestore();if(drawerTrigger.getClientRects().length)drawerTrigger.focus({preventScroll:true});});
+ drawer.addEventListener('click',e=>{if(e.target!==drawer)return;const r=drawer.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)drawerDismiss();});
+ tabs.addEventListener('click',e=>{if(drawer.open&&e.target.closest('.ds-tab'))drawerDismiss();});
+ drawerMQ.addEventListener('change',()=>{if(!drawerMQ.matches)drawerDismiss();});
+ const v40SettingsMQ=matchMedia('(max-width:743px), (orientation:landscape) and (max-height:500px) and (any-pointer:coarse)');
+ const v40Back=el('div','v40-settings-back'),v40BackButton=el('button'),v40BackLabel=el('span'),v40Section=el('strong');
+ v40BackButton.type='button';v40BackButton.append(el('span','ds-ico',SVG('<path d="m15 18-6-6 6-6"/>')),v40BackLabel);v40Back.append(v40BackButton,v40Section);body.before(v40Back);
+ let v40IndexScroll=0;
+ function v40SettingsIndex(restore=false){if(!v40SettingsMQ.matches)return;drawerDismiss();wrap.classList.remove('v40-setting-detail');requestAnimationFrame(()=>window.scrollTo(0,restore?v40IndexScroll:0));}
+ function v40SettingsDetail(){if(!v40SettingsMQ.matches)return;if(!wrap.classList.contains('v40-setting-detail'))v40IndexScroll=window.scrollY;wrap.classList.add('v40-setting-detail');requestAnimationFrame(()=>window.scrollTo(0,0));}
+ v40BackButton.onclick=()=>v40SettingsIndex(true);
+ document.addEventListener('v40-settings-index',()=>{v40IndexScroll=0;v40SettingsIndex();});
+ tabs.addEventListener('click',e=>{if(e.target.closest('.ds-tab'))v40SettingsDetail();});
+ v40SettingsMQ.addEventListener('change',()=>{drawerDismiss();wrap.classList.remove('v40-setting-detail');});
+ function paintSettingsDrawer(){const current=tabs.querySelector('.ds-tab.on>span:last-child');ST(drawerCaption,W('settings')+(current?' · '+current.textContent:''));ST(v40BackLabel,W('settings'));ST(v40Section,current?.textContent||'');drawerClose.setAttribute('aria-label',W('close')==='close'?'×':W('close'));if(drawer.open&&!drawerTrigger.getClientRects().length)drawerDismiss();}
  // ---- Zones hero: coloured bar, boundaries, click = target zone ----
  {const c=customs.zones,top=el('div','hz-top'),bar=el('div','hz-bar'),ticks=el('div','hz-ticks'),det=el('div','hz-det');c.append(top,bar,ticks,det);
   for(let i=0;i<5;i++){const s=el('button','hz-seg');s.style.setProperty('--c',ZC[i]);s.onclick=()=>{const row=rowOf('Heart Rate Zone');if(row&&String(i+1)!==String(val('select','Heart Rate Zone')))send(row,String(i+1));};bar.append(s);}
@@ -242,6 +307,7 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
  {const c=customs.maxinfo;painters.push(()=>{const h=hr();if(!h){c.innerHTML='';return;}const f=h.male?`214 − 0.8 × ${h.age}`:`209 − 0.7 × ${h.age}`;
   SH(c,`<span class="${h.manual?'':'on'}">${W("settings.formula")}: ${f} = <b>${h.formula}</b></span>`+(h.manual?`<span class="on">${W("settings.using_measured")}: <b>${h.max}</b></span>`:''));});}
  // History is shared: never infer a personal maximum from another user's workouts.
+ {const b=el('button','ds-go');b.id='ds-runfree-start';b.type='button';b.hidden=true;b.append(tx(el('span'),'settings.start'),' · RunFree');customs.runfreeStart.append(b);}
  {const c=customs.scan,btn=tx(el('button','ds-ghost'),"settings.find_my_max_in_workouts");btn.type='button';btn.disabled=true;btn.classList.add('hr-history-search');c.append(btn,tx(el('p','hz-scan'),"settings.search_unavailable_workout_history_is_shared"));}
  // ---- Motor temperature: current value on a 3-band scale (bands follow the overheat limit) ----
  // Motor board PSA15H-0200 (11.10): everything learned from the original console — service menu (written like the
@@ -280,14 +346,14 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
   $('.bd-psrc').onchange=async e=>{const d=ent('select','Incline Position Source');if(!d){msg=W("settings.needs_new_firmware");paint();return;}try{await post('/select/'+encodeURIComponent(d.name)+'/set?option='+encodeURIComponent(e.target.value));okf('.bd-psrcok');}catch(err){msg=err.message;paint();}};
   $('.bd-pq').onchange=async e=>{const d=ent('text','Incline Position Query');if(!d){msg=W("settings.needs_new_firmware");paint();return;}try{await post('/text/'+encodeURIComponent(d.name)+'/set?value='+encodeURIComponent(e.target.value.trim()));okf('.bd-pqok');}catch(err){msg=err.message;paint();}};
   $('.bd-comp').onchange=async e=>{const d=ent('number','Board Descent Compensation');if(!d){msg=W("settings.needs_new_firmware");paint();return;}try{await post('/number/'+encodeURIComponent(d.name)+'/set?value='+e.target.value);ST($('.bd-compok'),'✓');setTimeout(()=>{ST($('.bd-compok'),'');},2000);}catch(err){msg=err.message;paint();}};
-  $('.bd-tbl').innerHTML=P.map(([n,k,l,u,f,h])=>`<div class="bd-r"><div><b>${l}</b><code>${k}</code>${h?`<small>${h}</small>`:''}</div><input class="mc-tpl bd-n" data-n="${n}" data-k="${k}" type="number" step="${k.startsWith('SPD')?0.1:1}"><span class="bd-u">${u}</span><span class="bd-ack" data-k="${k}"></span></div>`).join('');
+  $('.bd-tbl').innerHTML=P.map(([n,k,l,u,f,h])=>`<div class="bd-r"><div class="bd-param"><label for="bd-service-${k}"><b>${l}</b></label><span class="bd-meta"><code>${k}</code>${u?`<span class="bd-u">${u}</span>`:''}</span>${h?`<small>${h}</small>`:''}</div><input id="bd-service-${k}" class="mc-tpl bd-n" data-n="${n}" data-k="${k}" type="number" step="${k.startsWith('SPD')?0.1:1}"><span class="bd-ack" data-k="${k}"></span></div>`).join('');
   const post=async path=>{const r=await controls.send(path);if(!r.ok)throw Error(W("settings.rejected"));};
   const press=async n=>{const b=ent('button',n);if(!b)throw Error(W("settings.needs_new_firmware"));await post('/button/'+encodeURIComponent(b.name)+'/press');};
   const ins=()=>[...box.querySelectorAll('.bd-n')];
   const cmd=i=>{const v=+i.value,k=i.dataset.k;return k==='SPDMAX'?`[SPDMAX:${String(Math.round(v*10)).padStart(3,'0')}]`:k==='SPDMIN'?`[SPDMIN:${String(Math.round(v*10)).padStart(2,'0')}]`:k==='NS1'||k==='NS3'?`[${k}:${String(Math.round(v)).padStart(4,'0')}]`:k==='GC3'?`[GC3:${String(Math.round(v)).padStart(3,'0')}]`:`[${k}:${Math.round(v)}]`;};
   $('.bd-fact').onclick=()=>{for(const i of ins())i.value=P.find(p=>p[0]===i.dataset.n)[4];msg=W("settings.stock_onboard_computer_values_filled_in");paint();};
   $('.bd-write').onclick=async()=>{const v=Object.fromEntries(ins().map(i=>[i.dataset.k,i.value===''?NaN:+i.value]));
-   if(!init||!(v.SPDMAX>=5&&v.SPDMAX<=40)||!(v.SPDMIN>=0.1&&v.SPDMIN<v.SPDMAX)||!(v.INCMAX>=1&&v.INCMAX<=100)||!(v.WSIZE>=150&&v.WSIZE<=350)||!(v.NS1>=10&&v.NS1<=600)||!(v.NS3>=10&&v.NS3<=100)||!(v.GC3>=10&&v.GC3<=100)){msg=W("settings.check_the_values");paint();return;}
+   if(!init||!(v.SPDMAX>=5&&v.SPDMAX<=40)||!(v.SPDMIN>=0.1&&v.SPDMIN<v.SPDMAX)||!(v.INCMAX>=1&&v.INCMAX<=100)||!(v.WSIZE>=150&&v.WSIZE<=350)||!(v.NS1>=10&&v.NS1<=600)||!(Number.isInteger(v.NS3)&&v.NS3>=10&&v.NS3<=200)||!(v.GC3>=10&&v.GC3<=100)){msg=W("settings.check_the_values");paint();return;}
    if(!confirm(W("settings.write_to_the_motor_board")+ins().map(cmd).join(' ')+W("settings.the_belt_must_be_stopped")))return;
    try{for(const i of ins()){const d=ent('number',i.dataset.n);if(!d)throw Error(W("settings.needs_new_firmware"));await post('/number/'+encodeURIComponent(d.name)+'/set?value='+i.value);}await press('Board Write Settings');msg=W("settings.sent_waiting_for_confirmation");}catch(e){msg=W("settings.error")+e.message;}paint();};
   for(const b of box.querySelectorAll('.bd-st'))b.onclick=async()=>{const m=+b.dataset.m;if(!confirm(W("settings.incline_step_0_write_max_incline",b.textContent,m)))return;
@@ -589,10 +655,11 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
    wrap.append(dlg);dlg.onclick=e=>{if(e.target===dlg)close();};dlg.querySelector('.hm-x').onclick=close;dlg.querySelector('.hm-again').onclick=scan;dlg.querySelector('.hm-def').onclick=()=>{if(confirm(W("settings.use_the_monitor_from_the_firmware")))setMac('',W("settings.switching"));};
    if(String(val('text_sensor','HR Scan Result')??'')!=='scanning')scan();paint();};
   const paint=()=>{const conn=hrOn(),hr=numv('sensor','Heart Rate'),bat=numv('sensor','Battery Level'),name=val('text_sensor','BT Model'),app=/^подключ|^connected/i.test(String(val('text_sensor','Zwift')??'')),D=typeof TMDiag!=='undefined',dg=D?TMDiag.board():{},drops=D?TMDiag.day().hrdrop:0,can=!!ent('text','HR Monitor MAC');
+   const override=!!selectedProfile?.hr_monitor_mac,perProfile=!!selectedProfile&&Object.hasOwn(selectedProfile,'hr_monitor_mac');
    const since=conn&&dg.hrSince?Math.round((Date.now()-dg.hrSince)/60000):null,st=!controls.fresh()?W("settings.no_connection"):conn?W("settings.connected"):W("settings.not_connected_put_the_strap_on");
    const html=`<div class="hm-card ${conn?'on':''}"><div class="hm-heart"><span>♥</span><b>${conn&&hr?Math.round(hr):'—'}</b><small>${W("settings.bpm")}</small></div><div class="hm-info"><b class="hm-name">${conn?'':W("settings.no_monitor")}</b><span class="hm-st">${st}</span>
     <div class="hm-facts">${bat!=null&&conn?`<span><small>${W("settings.battery")}</small>${Math.round(bat)}%</span>`:''}<span><small>${W("settings.no_drops_for")}</small>${since!=null?(since<60?since+W("settings.min"):Math.floor(since/60)+W("settings.h")+since%60+W("settings.min")):'—'}</span><span><small>${W("settings.drops_while_running_24_h")}</small>${drops??0}</span></div></div>
-    <div class="hm-act"><button class="ds-go hm-find" ${can&&controls.fresh()?'':'disabled'}>${conn?W("settings.change"):W("settings.find_monitor")}</button>${can?'':`<small>${W("settings.needs_firmware_98_hr_select")}</small>`}</div></div>`;
+    <div class="hm-act"><button class="ds-go hm-find" ${can&&controls.fresh()?'':'disabled'}>${perProfile?W("profiles.hr_monitor_change_shared"):conn?W("settings.change"):W("settings.find_monitor")}</button>${override?`<small>${W("profiles.hr_monitor_override")}</small>`:''}${can?'':`<small>${W("settings.needs_firmware_98_hr_select")}</small>`}</div></div>`;
    if(c.dataset.h!==html+name){c.dataset.h=html+name;c.innerHTML=html;if(conn)c.querySelector('.hm-name').textContent=name||W("settings.monitor");c.querySelector('.hm-find').onclick=open;}
    if(!dlg)return;const res=String(val('text_sensor','HR Scan Result')??''),cur=String(val('text','HR Monitor MAC')??'').toUpperCase(),left=Math.max(0,20-Math.floor((Date.now()-scanAt)/1000)),scanning=scanAt&&(left>0||res==='scanning');
    const ring=dlg.querySelector('.hm-ring');ring.classList.toggle('on',!!scanning);ring.querySelector('b').textContent=scanning?left:'✓';ring.querySelector('.hm-arc').style.strokeDashoffset=scanning?String(119.4*(1-left/20)):'0';
@@ -624,19 +691,25 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
  const maintenanceKm=m=>maintenanceNumber(m)+W("settings.km");
  {const c=customs.maintenance,odo=el('strong','mnt-value'),state=el('p','mnt-summary'),msg=el('p','mnt-note'),form=el('form','mnt-form');
   const meter=el('div','mnt-meter'),total=el('div','mnt-metric'),lubrication=el('div','mnt-metric'),since=el('strong','mnt-value'),remaining=el('small','mnt-note');
-  const service=el('section','mnt-service'),fields=el('div','mnt-fields'),actions=el('div','mnt-actions');
+  const service=el('section','mnt-service'),fields=el('div','mnt-fields'),heading=el('div','mnt-heading');
   total.append(tx(el('span','mnt-label'),"settings.total_treadmill_distance"),odo,tx(el('small','mnt-note'),"settings.since_tracking_began_all_users"));
-  lubrication.append(tx(el('span','mnt-label'),"settings.distance_since_lubrication"),since,remaining);
+  const progress=el('div','mnt-progress'),track=el('span','mnt-track'),fill=el('i'),percent=el('strong');
+  progress.hidden=true;track.append(fill);progress.append(track,percent);
+  lubrication.append(tx(el('span','mnt-label'),"settings.distance_since_lubrication"),since,progress,remaining,state);
   meter.append(total,lubrication);
   msg.setAttribute('role','status');
   const number=label=>{const lab=el('label'),input=el('input');input.type='number';input.min='0';input.step='1';lab.append(tx(el('span'),label),input);fields.append(lab);return input;};
   const km=number("settings.remind_me_to_lubricate_every_km");
-  const save=tx(el('button','ds-go'),"settings.save"),mark=tx(el('button','ds-ghost'),"settings.record_lubrication");mark.type='button';actions.append(save,mark);form.append(fields,actions);
+  const save=tx(el('button','ds-ghost'),"settings.save"),mark=tx(el('button','ds-go'),"settings.record_lubrication");mark.type='button';save.type='submit';form.append(fields,save);
   const note=tx(el('p','mnt-note'),"settings.0_turns_off_the_reminder");
   const example=el('p','mnt-note'),source=tx(el('a'),"settings.horizon_fitness");
   source.href='https://help.horizonfitness.com/hc/en-us/articles/47019960556564-Running-Deck-Belt-Lubrication-for-Silicone-Surfaces-ONLY';source.target='_blank';source.rel='noopener noreferrer';
   example.append(tx(el('span'),"settings.example"),source,tx(el('span'),"settings.recommends_about_241_km_150_miles"));
-  service.append(tx(el('h4'),"settings.belt_lubrication"),state,form,note,example,msg);c.append(meter,service);
+  const help=el('button','mnt-help','ⓘ');help.type='button';example.id='mnt-example';example.hidden=true;
+  help.setAttribute('aria-controls',example.id);help.setAttribute('aria-expanded','false');
+  help.setAttribute('aria-labelledby','mnt-title');help.onclick=()=>{example.hidden=!example.hidden;help.setAttribute('aria-expanded',String(!example.hidden));};
+  const title=tx(el('h4'),"settings.belt_lubrication");title.id='mnt-title';heading.append(title,help,mark);
+  service.append(heading,example,form,note,msg);c.append(meter,service);
   const badge=el('button','mnt-badge',SVG('<path d="M14 6a5 5 0 0 0-6 6L3 17a2 2 0 0 0 4 4l5-5a5 5 0 0 0 6-6l-3 3-4-4 3-3z"/>'));badge.type='button';badge.hidden=true;document.querySelector('.header-tools')?.prepend(badge);
   badge.onclick=()=>{document.querySelector('.concept-host')?.shadowRoot?.querySelector('#vtabs [data-v="set"]')?.click();tabs.querySelector('[data-id="maintenance"]').click();};
   let reading=null,writing=false,dirty=false,unsupported=false,nextRead=0;
@@ -647,6 +720,12 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
    if(active!=='maintenance')return;
    ST(odo,m?maintenanceKm(m.total_m):'—');
    ST(since,used==null?'—':limit>0?maintenanceNumber(used)+W("settings.of")+maintenanceKm(limit):maintenanceKm(used));
+   progress.hidden=used==null||!(limit>0);
+   if(!progress.hidden){
+    const pct=Math.floor(used*100/limit);
+    lubrication.dataset.level=distanceDue?'due':pct>=80?'soon':'ok';
+    fill.style.width=Math.min(100,used*100/limit)+'%';ST(percent,pct+'%');
+   }else delete lubrication.dataset.level;
    ST(remaining,!m?'':used==null?W("settings.no_lubrication_recorded"):distanceDue?hint:limit>0?W("settings.until_reminder")+maintenanceKm(limit-used):W("settings.reminder_off"));
    ST(state,m?.last_at!=null?W("settings.last_recorded")+fmt(m.last_at):m?(used==null?'':W("settings.last_recorded_date_unknown")):unsupported?W("settings.available_after_a_firmware_update"):W("settings.waiting_for_treadmill_data"));
    if(m&&!dirty&&document.activeElement!==km&&km.value!==String(m.interval_km))km.value=m.interval_km;
@@ -743,26 +822,146 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
   }
   painters.push(paintD);let pending=false;TMDiag.on(()=>{if(!pending){pending=true;setTimeout(()=>{pending=false;paintD();},250);}});setInterval(paintD,5000);}
  // ---- About: firmware facts + hardware of this build ----
- // FC-33 calibration help + calculator, mechanics defaults (12.10)
- {const c=customs.fc33help,LKB='tm.fc33.belt';let lg='',belt=(()=>{try{return localStorage.getItem(LKB)||'';}catch{return '';}})(),laps='',shown='';
-  const send=async(n,v)=>{const r=await controls.send('/number/'+encodeURIComponent(n)+'/set?value='+v);if(!r.ok)throw Error(W("settings.rejected"));};
-  const calc=()=>{const b=parseFloat(String(belt).replace(',','.')),l=parseFloat(String(laps).replace(',','.')),s=parseFloat(String(shown).replace(',','.')),o=c.querySelector('.fc-res'),ap=c.querySelector('.fc-apply');
-   if(!(b>0&&l>0&&s>0)){o.textContent=W("settings.fill_in_all_three_fields");ap.disabled=true;return null;}
-   const real=b*l*0.06,cur=numv('number','Speed Sensor Correction')??100,p=Math.round(cur*real/s*2)/2;
-   SH(o,W("settings.real_speed")+'<b>'+real.toFixed(2).replace('.',lang()==='ru'?',':'.')+'</b> '+W("settings.km_h_correction")+'<b>'+p+' %</b>'+(p<80||p>120?' — '+W("settings.outside_80_120_check_mechanics"):''));ap.disabled=p<80||p>120;return p;};
-  let open=false;
-  const build=()=>{c.innerHTML=`<button type="button" class="fc-tog">${W("settings.calculate")} <span>${open?'▾':'▸'}</span></button><div class="fc-help"${open?'':' hidden'}>
-   <p>${W("settings.helps_calculate_the_correction_from_the")}</p>
-   <div class="fc-calc"><label>${W("settings.belt_length_m")}<input class="fc-belt" inputmode="decimal"></label><label>${W("settings.laps_in_60_s")}<input class="fc-laps" inputmode="decimal"></label><label>${W("settings.sensor_showed_km_h")}<input class="fc-shown" inputmode="decimal"></label></div>
-   <div class="mc-row"><span class="fc-res"></span><button class="is-b fc-apply">${W("settings.apply")}</button><span class="mc-bst fc-msg"></span></div></div>`;
-   c.querySelector('.fc-tog').onclick=()=>{open=!open;c.querySelector('.fc-help').hidden=!open;c.querySelector('.fc-tog span').textContent=open?'▾':'▸';};
-   const q=s=>c.querySelector(s);q('.fc-belt').value=belt;q('.fc-laps').value=laps;q('.fc-shown').value=shown;
-   q('.fc-belt').oninput=e=>{belt=e.target.value;try{localStorage.setItem(LKB,belt);}catch{}calc();};q('.fc-laps').oninput=e=>{laps=e.target.value;calc();};q('.fc-shown').oninput=e=>{shown=e.target.value;e.target.dataset.manual=1;calc();};
-   q('.fc-apply').onclick=async()=>{const p=calc(),m=q('.fc-msg');if(p==null)return;try{await send('Speed Sensor Correction',p);m.textContent='✓ '+p+' %';}catch(e){m.textContent=e.message;}};calc();};
-  painters.push(()=>{if(lg!==lang()){lg=lang();build();}const i=c.querySelector('.fc-shown'),v=numv('sensor','Treadmill Speed Motor');if(i&&!i.dataset.manual&&document.activeElement!==i&&v>0){shown=v.toFixed(1);i.value=shown;calc();}});}
- {const c=customs.mechdef,D=[['Speed Sensor Roller Circumference',276.3],['Speed Sensor Gear Ratio',74.5],['Speed Sensor Pulses Per Rotation',144],['Speed Sensor Correction',100]];let lg='';
-  painters.push(()=>{if(lg===lang())return;lg=lang();c.innerHTML=`<div class="mc-row"><button class="is-b md-def">${W("settings.defaults")}</button><span class="mc-bst md-msg"></span></div><small class="is-note">${W("settings.after_tuning_the_mechanics_set_sensor")}</small>`;
-   c.querySelector('.md-def').onclick=async()=>{const m=c.querySelector('.md-msg');if(!confirm(W("settings.restore_mechanics_and_correction_defaults")))return;try{for(const [n,v] of D){const r=await controls.send('/number/'+encodeURIComponent(n)+'/set?value='+v);if(!r.ok)throw Error(W("settings.rejected"));}m.textContent='✓';}catch(e){m.textContent=e.message;}};});}
+ // FC-33 motor-mounted encoder: field order follows the numbered diagram.
+ {const c=customs.geometry,zero='0 0 0 0';
+  const tr=k=>W('settings.geometry.'+k),q=s=>c.querySelector(s),colors=['#ffc45c','#61daed','#9ce780','#cbabff'];
+  let baseline='',dirty=false,pending='',note='',lastLang='',timer=0;
+  const field=i=>`<label class="gm-field gm-f${i}" style="--tone:${colors[i]}"><b>${i+1}</b><span data-gm="f${i}"></span><span class="gm-input"><input data-index="${i}" maxlength="6" autocomplete="off" inputmode="${i===1?'numeric':'decimal'}" placeholder="—"><small data-gm="${i===1?'pcs':'mm'}"></small></span></label>`;
+  const target=(i,x,y,w,h,bx,by)=>`<g data-part="${i}" transform="translate(${x} ${y})"><rect class="gm-hit" width="${w}" height="${h}" rx="12"/><circle cx="${bx}" cy="${by}" r="19" fill="currentColor"/><text x="${bx}" y="${by+8}" text-anchor="middle" style="font:700 23px system-ui;fill:#0b1522">${i+1}</text></g>`;
+  c.innerHTML=`<p class="gm-help" data-gm="help"></p><div class="gm-board">
+  <svg class="gm-svg" viewBox="0 90 1460 679" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="gm3-metal" x2="1" y2="0"><stop offset="0.0" stop-color="#45505d"></stop><stop offset="0.14" stop-color="#92a0ab"></stop><stop offset="0.29" stop-color="#d9e1e4"></stop><stop offset="0.43" stop-color="#f6f9fa"></stop><stop offset="0.57" stop-color="#b3c1cd"></stop><stop offset="0.71" stop-color="#7e8993"></stop><stop offset="0.86" stop-color="#414c59"></stop><stop offset="1.0" stop-color="#252c37"></stop></linearGradient><linearGradient id="gm3-motor" x2="1" y2="0"><stop offset="0.0" stop-color="#111722"></stop><stop offset="0.14" stop-color="#364251"></stop><stop offset="0.29" stop-color="#65707b"></stop><stop offset="0.43" stop-color="#495563"></stop><stop offset="0.57" stop-color="#333e4b"></stop><stop offset="0.71" stop-color="#242e39"></stop><stop offset="0.86" stop-color="#171e27"></stop><stop offset="1.0" stop-color="#0e141b"></stop></linearGradient><linearGradient id="gm3-black" x2="1" y2="0"><stop offset="0.0" stop-color="#090e15"></stop><stop offset="0.2" stop-color="#23303c"></stop><stop offset="0.4" stop-color="#414b55"></stop><stop offset="0.6" stop-color="#27303b"></stop><stop offset="0.8" stop-color="#141a24"></stop><stop offset="1.0" stop-color="#090e15"></stop></linearGradient><linearGradient id="gm3-rail" x2="0" y2="1"><stop offset="0.0" stop-color="#272e39"></stop><stop offset="0.33" stop-color="#465461"></stop><stop offset="0.67" stop-color="#303b46"></stop><stop offset="1.0" stop-color="#1b232d"></stop></linearGradient><linearGradient id="gm3-belt" x2="0" y2="1"><stop offset="0.0" stop-color="#10151d"></stop><stop offset="0.25" stop-color="#293441"></stop><stop offset="0.5" stop-color="#151c23"></stop><stop offset="0.75" stop-color="#283540"></stop><stop offset="1.0" stop-color="#0d1218"></stop></linearGradient><linearGradient id="gm3-deck" x2="1" y2="0"><stop offset="0.0" stop-color="#3b4650"></stop><stop offset="0.5" stop-color="#232d37"></stop><stop offset="1.0" stop-color="#35404b"></stop></linearGradient><linearGradient id="gm3-rub" x2="1" y2="0"><stop offset="0.0" stop-color="#0b1118"></stop><stop offset="0.33" stop-color="#343c45"></stop><stop offset="0.67" stop-color="#181f29"></stop><stop offset="1.0" stop-color="#0d1119"></stop></linearGradient><pattern id="gm3-texture" width="9" height="8" patternUnits="userSpaceOnUse"><path d="M0 0l4 4 5-4M0 4l4 4 5-4" stroke="#9fabb9" stroke-opacity=".22" fill="none" stroke-width="1.5"></path></pattern></defs>
+<rect x="312" y="108" width="832" height="618" rx="22" fill="#0a0f15" stroke="#303a45" stroke-width="3" opacity="1"></rect>
+<rect x="328" y="119" width="788" height="580" rx="16" fill="#202a34" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="332" y="123" width="765" height="34" rx="7" fill="url(#gm3-rail)" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="335" y="651" width="790" height="54" rx="7" fill="url(#gm3-rail)" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="677" y="153" width="43" height="497" rx="5" fill="url(#gm3-motor)" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="337" y="584" width="762" height="17" rx="3" fill="url(#gm3-rail)" stroke="none" stroke-width="1" opacity="1"></rect>
+<circle cx="355" cy="139" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle>
+<circle cx="355" cy="139" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle>
+<circle cx="355" cy="139" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle>
+<path d="M351 142l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<circle cx="355" cy="676" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle>
+<circle cx="355" cy="676" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle>
+<circle cx="355" cy="676" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle>
+<path d="M351 679l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<circle cx="697" cy="139" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle>
+<circle cx="697" cy="139" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle>
+<circle cx="697" cy="139" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle>
+<path d="M693 142l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<circle cx="697" cy="676" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle>
+<circle cx="697" cy="676" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle>
+<circle cx="697" cy="676" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle>
+<path d="M693 679l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<circle cx="1088" cy="139" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle>
+<circle cx="1088" cy="139" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle>
+<circle cx="1088" cy="139" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle>
+<path d="M1084 142l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<circle cx="1088" cy="676" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle>
+<circle cx="1088" cy="676" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle>
+<circle cx="1088" cy="676" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle>
+<path d="M1084 679l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<g transform="translate(519 0) scale(1 1) translate(-519 0)"><rect x="373" y="268" width="292" height="253" rx="14" fill="url(#gm3-rail)" stroke="#73808e" stroke-width="2" opacity="1"></rect><rect x="499" y="120" width="40" height="566" rx="5" fill="url(#gm3-metal)" stroke="none" stroke-width="1" opacity="1"></rect><circle cx="393" cy="288" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle><circle cx="393" cy="288" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle><circle cx="393" cy="288" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle><path d="M389 291l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><circle cx="393" cy="504" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle><circle cx="393" cy="504" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle><circle cx="393" cy="504" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle><path d="M389 507l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><circle cx="645" cy="288" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle><circle cx="645" cy="288" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle><circle cx="645" cy="288" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle><path d="M641 291l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><circle cx="645" cy="504" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle><circle cx="645" cy="504" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle><circle cx="645" cy="504" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle><path d="M641 507l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><rect x="423" y="216" width="192" height="42" rx="13" fill="url(#gm3-black)" stroke="none" stroke-width="1" opacity="1"></rect><rect x="409" y="240" width="220" height="268" rx="24" fill="url(#gm3-motor)" stroke="#64707e" stroke-width="2" opacity="1"></rect><rect x="399" y="273" width="240" height="201" rx="10" fill="url(#gm3-motor)" stroke="#4e5864" stroke-width="2" opacity="1"></rect><rect x="408" y="258" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="408" y="266" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="408" y="281" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="408" y="465" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="408" y="481" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="408" y="490" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="432" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="457" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="482" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="507" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="532" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="557" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="582" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="390" y="509" width="258" height="64" rx="9" fill="url(#gm3-black)" stroke="#475361" stroke-width="2" opacity="1"></rect><rect x="398" y="565" width="242" height="10" rx="3" fill="url(#gm3-black)" stroke="none" stroke-width="1" opacity="1"></rect><rect x="404" y="304" width="6" height="137" rx="3" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="625" y="304" width="6" height="137" rx="3" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect></g>
+<text x="519" y="383" font-family="system-ui" font-size="22" font-weight="600" fill="#f1f5fb" text-anchor="middle" data-gm="motor"></text>
+<rect x="376.5" y="182" width="285" height="15" rx="4" fill="url(#gm3-rail)" stroke="#a1afbb" stroke-width="1" opacity="1"></rect>
+<rect x="480" y="174" width="78" height="32" rx="5" fill="url(#gm3-metal)" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="388" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="400" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="412" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="424" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="436" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="448" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="460" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="566" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="578" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="590" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="602" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="614" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="626" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="638" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="650" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="354" y="160" width="63" height="59" rx="7" fill="#111923" stroke="#8797a8" stroke-width="2" opacity="1"></rect>
+<rect x="373" y="174" width="43" height="29" rx="4" fill="#253240" stroke="none" stroke-width="1" opacity="1"></rect>
+<path d="M384 159Q382 119 422 115H477" fill="none" stroke="#d07166" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></path>
+<text x="347" y="245" font-family="DejaVu Sans" font-size="16" font-weight="700" fill="#63d6ec" text-anchor="start">FC-33</text>
+<rect x="890" y="122" width="39" height="573" rx="4" fill="url(#gm3-metal)" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="849" y="129" width="121" height="40" rx="6" fill="url(#gm3-black)" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="846.3" y="164" width="125.4" height="397" rx="10" fill="url(#gm3-metal)" stroke="#bfc9d0" stroke-width="2" opacity="1"></rect>
+<rect x="850" y="539" width="118" height="14" rx="4" fill="url(#gm3-black)" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="958" y="160" width="171" height="385" rx="3" fill="url(#gm3-deck)" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="846.3" y="167" width="282.7" height="352" rx="4" fill="#24303d" stroke="none" stroke-width="1" opacity="0.28"></rect>
+<rect x="846.3" y="167" width="282.7" height="352" rx="4" fill="url(#gm3-texture)" stroke="none" stroke-width="1" opacity="0.45"></rect>
+<path id="gm3-tread" d="M846.3 167H1129V519H1020L846.3 316Z" fill="#313a43"></path>
+<path d="M846.3 167H1129V519H1020L846.3 316Z" fill="url(#gm3-texture)"></path>
+<path d="M846.3 316L1020 519" fill="none" stroke="#a9b5c3" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M852 175H1125M1025 510H1125" fill="none" stroke="#596674" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<text x="982" y="238" font-family="system-ui" font-size="22" font-weight="600" fill="#f1f5fb" text-anchor="middle" data-gm="belt1"></text>
+<text x="982" y="269" font-family="system-ui" font-size="22" font-weight="600" fill="#f1f5fb" text-anchor="middle" data-gm="belt2"></text>
+<path d="M1048 320H1100l-11 -10m11 10-11 10" fill="none" stroke="#a5b6c8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<rect x="472.69" y="579" width="92.625" height="76" rx="7" fill="url(#gm3-black)" stroke="#73808f" stroke-width="2" opacity="1"></rect>
+<rect x="476.69" y="585" width="84.625" height="12" rx="2" fill="url(#gm3-motor)" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="476.69" y="639" width="84.625" height="11" rx="2" fill="url(#gm3-motor)" stroke="none" stroke-width="1" opacity="1"></rect>
+<path d="M476.69 590h84.625" fill="none" stroke="#090c12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M476.69 595h84.625" fill="none" stroke="#090c12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M476.69 641h84.625" fill="none" stroke="#090c12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M476.69 646h84.625" fill="none" stroke="#090c12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<rect x="785.025" y="579" width="247.95" height="76" rx="7" fill="url(#gm3-black)" stroke="#73808f" stroke-width="2" opacity="1"></rect>
+<rect x="789.025" y="585" width="239.95" height="12" rx="2" fill="url(#gm3-motor)" stroke="none" stroke-width="1" opacity="1"></rect>
+<rect x="789.025" y="639" width="239.95" height="11" rx="2" fill="url(#gm3-motor)" stroke="none" stroke-width="1" opacity="1"></rect>
+<path d="M789.025 590h239.95" fill="none" stroke="#090c12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M789.025 595h239.95" fill="none" stroke="#090c12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M789.025 641h239.95" fill="none" stroke="#090c12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M789.025 646h239.95" fill="none" stroke="#090c12" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<rect x="472.69" y="598" width="560.29" height="40" rx="4" fill="url(#gm3-belt)" stroke="#536371" stroke-width="2" opacity="1"></rect>
+<path d="M477 605H1029M477 630H1029" fill="none" stroke="#434e59" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"></path>
+<text x="710" y="624" font-family="system-ui" font-size="19" font-weight="600" fill="#f1f5fb" text-anchor="middle" data-gm="drive"></text>
+<path d="M846.3 448h125.4m-10 -6 10 6-10 6M856.3 442l-10 6 10 6" fill="none" stroke="#c3a5ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M846.3 433v30" fill="none" stroke="#c3a5ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M971.7 433v30" fill="none" stroke="#c3a5ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M472.69 677h92.625m-10 -6 10 6-10 6M482.69 671l-10 6 10 6" fill="none" stroke="#99de8b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M472.69 662v30" fill="none" stroke="#99de8b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M565.31 662v30" fill="none" stroke="#99de8b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M785.025 677h247.95m-10 -6 10 6-10 6M795.025 671l-10 6 10 6" fill="none" stroke="#ffc15d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M785.025 662v30" fill="none" stroke="#ffc15d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M1032.975 662v30" fill="none" stroke="#ffc15d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<circle cx="150" cy="239" r="111" fill="#16232e" stroke="#364958" stroke-width="2"></circle>
+<circle cx="150" cy="239" r="92" fill="#65798a" stroke="#63d6ec" stroke-width="2"></circle>
+${Array.from({length:36},(_,k)=>`<path transform="rotate(${10*k} 150 239)" d="M150 177V155" stroke="${k?'#0b1219':'#63d6ec'}" stroke-width="6" stroke-linecap="round"/>`).join('')}
+<circle cx="150" cy="239" r="44" fill="#1c2a38" stroke="#9bafbf" stroke-width="3"></circle>
+<circle cx="150" cy="239" r="19" fill="#0c131c" stroke="#b6c9d6" stroke-width="4"></circle>
+<path d="M259 221L305 189H362" fill="none" stroke="#63d6ec" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<circle cx="362" cy="189" r="5" fill="#63d6ec" stroke="none" stroke-width="1"></circle>
+<text x="150" y="380" font-family="system-ui" font-size="19" font-weight="600" fill="#a5b6c8" text-anchor="middle" data-gm="face"></text>
+<path d="M149 393V411" fill="none" stroke="#63d6ec" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M971.7 448H1151" fill="none" stroke="#c3a5ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M519 682v43H410v29" fill="none" stroke="#99de8b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+<path d="M909 682v43h38v29" fill="none" stroke="#ffc15d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+  ${target(1,34,120,232,235,116,118)}${target(3,835,307,150,244,76,88)}${target(2,460,573,119,124,59,45)}${target(0,776,573,266,124,133,45)}
+  <rect class="gm-hit" data-part="1" x="350" y="152" width="317" height="65" rx="8"/>
+  </svg>${field(1)}${field(3)}${field(2)}${field(0)}</div>
+  <div class="gm-status"></div><output class="gm-result"></output><div class="gm-actions"><button type="button" class="is-b fc-apply gm-save"></button><span role="status"></span></div>`;
+  const inputs=[0,1,2,3].map(i=>q(`[data-index="${i}"]`)),save=q('.gm-save');
+  q('.gm-svg').onclick=e=>{const part=e.target.closest('[data-part]');if(part){const n=inputs[+part.dataset.part];n.focus();n.select();}};
+  function read(){const e=ent('text_sensor','FC33 Mechanics State'),a=String(e?.value??e?.state??'').split('|');return a.length===5&&a[0]==='M1'&&a.slice(1).every(x=>/^\d{1,4}$/.test(x))?a.slice(1).join(' '):'';}
+  function values(){const v=inputs.map((n,i)=>{const s=n.value.trim();return (i===1?/^\d{1,4}$/:/^\d{1,3}([.,]\d)?$/).test(s)?Math.round(+s.replace(',','.')*(i===1?1:10)):NaN;});
+   const [a,n,b,r]=v;return a>=100&&a<=5000&&b>=50&&b<=3000&&a>=b&&r>=150&&r<=3000&&n>=1&&n<=1000?v:null;}
+  function draw(){const now=read(),cmd=ent('text','FC33 Mechanics Command');
+   if(lastLang!==lang()){lastLang=lang();for(const n of c.querySelectorAll('[data-gm]'))ST(n,n.dataset.gm==='mm'?'Ø '+W('settings.unit.row_mm'):tr(n.dataset.gm));ST(save,W('settings.apply'));}
+   if(pending&&now===pending){clearTimeout(timer);pending='';dirty=false;note='settings.done';}
+   if(!dirty&&!pending&&now!==baseline){baseline=now;const v=now.split(' ');inputs.forEach((n,i)=>n.value=now&&now!==zero?String(+v[i]/(i===1?1:10)).replace('.',lang()==='ru'?',':'.'):'');}
+   const active=!!now&&now!==zero,stale=dirty&&baseline!==now,locked=!cmd||!now||!canEdit()||calibrationLocked()||!!pending;
+   for(const n of inputs)n.disabled=!!pending;
+   const v=values();save.disabled=locked||stale||!v||v.join(' ')===now;
+   ST(q('.gm-status'),!now||!cmd?W('settings.fc33.requires-firmware'):tr(active?'enabled':'required'));
+   let result='';if(v){const [a,n,b,r]=v,mm=Math.PI*r*b/(10*a*n),fmt=x=>x.toFixed(3).replace('.',lang()==='ru'?',':'.');result=W('settings.geometry.ratio')+' '+fmt(a/b)+'  ·  '+tr('scale')+' '+fmt(mm);}
+   ST(q('output'),result||tr('range'));ST(q('[role=status]'),pending?'…':stale?W('settings.unconfirmed_check_the_value'):note?W(note):controls.state()!=='stopped'?W('settings.stop_the_treadmill_to_change_settings'):'');}
+  for(const [i,n] of inputs.entries()){q(`[data-part="${i}"]`).style.color=colors[i];n.onfocus=()=>{c.dataset.focus=i;};n.onblur=()=>delete c.dataset.focus;n.oninput=()=>{dirty=true;note='';draw();};}
+  async function apply(){draw();const v=values(),now=read();if(save.disabled||!now||!v)return;
+   const next=v.join(' ');if(!confirm(q('output').textContent+'\n'+q('.gm-status').textContent+'\n'+W('settings.apply')+'?'))return;
+   if(!canEdit()||now!==read()||calibrationLocked())return;pending=next;note='';draw();
+   const fail=()=>{if(pending===next){pending='';note='settings.unconfirmed_check_the_value';draw();}};timer=setTimeout(fail,6000);
+   try{const res=await controls.send('/text/'+encodeURIComponent(ent('text','FC33 Mechanics Command').name)+'/set?value='+encodeURIComponent('g '+next+' '+now));if(!res.ok&&pending===next){clearTimeout(timer);fail();}}catch{ /* Await device state even if the response was lost. */ }}
+  save.onclick=apply;painters.push(draw);}
  // Incline calibration by ruler (12.10): rear rests on a fixed support, grade = (front − rear) / L
  {const c=customs.inccalc,LK2='tm.inccal.v1';let lg='',open=false,v=(()=>{try{return JSON.parse(localStorage.getItem(LK2))||{};}catch{return {};}})();
   const send=async(n,x)=>{const r=await controls.send('/number/'+encodeURIComponent(n)+'/set?value='+x);if(!r.ok)throw Error(W("settings.rejected"));};
@@ -802,7 +1001,16 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
  const releaseCheck=makeNextionReleaseCheck({read:()=>JSON.parse(localStorage.getItem(cacheKey)),write:d=>localStorage.setItem(cacheKey,JSON.stringify(d)),
   request:()=>fetch(NEXTION_RELEASES_URL,{signal:AbortSignal.timeout(10000)}),allowed:()=>controls.state()==='stopped'&&hasNextion()});
  const chk=manual=>releaseCheck.check(manual).then(ran=>{if(ran){upd();if(active==='conn')paint();}});
- const SR=()=>{for(const h of document.querySelectorAll('*'))if(h.shadowRoot&&h.shadowRoot.getElementById('dupd'))return h.shadowRoot;return null;};const upd=()=>{const {latest:lat}=releaseCheck.status(),r=SR(),bd=r&&r.getElementById('dupd');if(!bd)return;if(!bd.dataset.w){bd.dataset.w='1';bd.onclick=()=>{r.querySelector('#vtabs [data-v="set"]')?.click();tabs.querySelector('[data-id="conn"]')?.click();};}const dv=val('text_sensor','Display Version'),dn=!!(hasNextion()&&lat&&dv&&cmp(lat,dv)>0),fw=FW(),fn=!!(fw&&fw.nw),bf=r.getElementById('fupd');bd.hidden=!dn;if(dn){bd.title=bd.ariaLabel=W("settings.new_display_firmware_v_0",lat)+W("settings.tap_to_open");}if(bf){if(!bf.dataset.w){bf.dataset.w='1';bf.onclick=bd.onclick;}bf.hidden=!fn;if(fn){bf.title=bf.ariaLabel=W("settings.new_treadmill_firmware_v_0",fw.lat)+W("settings.tap_to_open");}}};setInterval(()=>{upd();chk(false);},3000);upd();
+ const updates=el('div','ds-updates');updates.hidden=true;banner.after(updates);
+ const openUpdates=()=>{tabs.querySelector('[data-id="conn"]')?.click();};
+ const updateLink=()=>{const b=el('button','ds-update-link');b.type='button';b.append(el('span','ds-ico',SVG('<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/>')),el('span'),el('span','ds-update-arrow','›'));b.onclick=openUpdates;updates.append(b);return b;};
+ const displayLink=updateLink(),firmwareLink=updateLink();
+ const upd=()=>{const {latest:lat}=releaseCheck.status(),dv=val('text_sensor','Display Version'),dn=!!(hasNextion()&&lat&&dv&&cmp(lat,dv)>0),fw=FW(),fn=!!(fw&&fw.nw);
+  const dl=dn?W("settings.new_display_firmware_v_0",lat):'',fl=fn?W("settings.new_treadmill_firmware_v_0",fw.lat):'';
+  displayLink.hidden=!dn;firmwareLink.hidden=!fn;updates.hidden=!(dn||fn);ST(displayLink.children[1],dl);ST(firmwareLink.children[1],fl);
+  const gear=document.querySelector('.concept-host')?.shadowRoot?.querySelector('#vtabs [data-v="set"]');
+  if(gear){gear.classList.toggle('has-update',dn||fn);if(dn||fn){const text=[dl,fl].filter(Boolean).join(' · ');gear.title=text;gear.setAttribute('aria-label',W('settings')+' · '+text);}else{gear.removeAttribute('title');gear.removeAttribute('aria-label');}}
+ };painters.push(upd);setInterval(()=>{upd();chk(false);},3000);upd();
 c.onclick=async e=>{if(e.target.closest('.ab-dchk')){const pending=chk(true);paint();await pending;return;}if(e.target.closest('.ab-fwchk')){try{const r=await controls.send('/button/'+encodeURIComponent('Check Firmware Update')+'/press');fs=r.ok?W("settings.checking_look_again_in_20_s"):W("settings.needs_new_firmware");}catch(err){fs=err.message;}ft=Date.now();return;}if(e.target.closest('.ab-fw')){const f=FW();if(!f)return;if(val('binary_sensor','Treadmill Usage')){fs=W("settings.stop_the_belt_first");return;}if(!confirm(W("settings.update_the_treadmill_firmware_to_v",f.lat)))return;try{const r=await controls.send('/update/'+encodeURIComponent('Firmware Update')+'/install');if(r.ok){f0=f.cur;ft=Date.now();fs=W("settings.installing_the_treadmill_will_reboot");}else fs=W("settings.rejected");}catch(err){fs=err.message;}return;}if(!e.target.closest('.ab-upd'))return;const b=ent('button','Update Nextion');if(!b){dst=W("settings.needs_new_firmware");return;}if(!confirm(W("settings.update_the_display_firmware_the_treadmill")))return;try{const r=await controls.send('/button/'+encodeURIComponent(b.name)+'/press');d0=val('text_sensor','Display Version');dt=Date.now();dst=r.ok?W("settings.update_started_the_screen_will_restart"):W("settings.rejected");}catch(err){dst=err.message;}};painters.push(()=>{{const fv=FW();if(f0!==null&&fv&&fv.cur&&fv.cur!==f0){f0=null;ft=Date.now();fs=W("settings.updated_to_v_0",fv.cur);}else if(fs&&Date.now()-ft>(f0!==null?600000:20000)){fs='';f0=null;}}{const cv=val('text_sensor','Display Version');if(d0!==null&&cv&&cv!==d0){d0=null;dt=Date.now();dst=W("settings.updated_to_v_0",cv);}else if(dst&&Date.now()-dt>(d0!==null?600000:20000)){dst='';d0=null;}}const {latest:lat,busy:checking,failed}=releaseCheck.status(),v=val('text_sensor','ESPHome version'),dv=val('text_sensor','Display Version'),nw=hasNextion()&&lat&&dv&&cmp(lat,dv)>0;
    const displayStatus=checking?W("settings.checking_for_updates"):failed?W("settings.could_not_check_for_display_updates"):lat&&dv?W("settings.no_updates_available"):W("settings.not_checked");
    const displayActions=`<button class="is-b ab-dchk"${releaseCheck.canCheckManually()?'':' disabled'}>${W("settings.check")}</button> <button class="is-b ab-upd"${nw?' style="outline:2px solid var(--accent,#4caf50)"':''}>${nw?W("settings.update_to_v_0",lat):W("settings.reinstall")}</button>`;
@@ -820,12 +1028,17 @@ c.onclick=async e=>{if(e.target.closest('.ab-dchk')){const pending=chk(true);pai
  painters.push(()=>{const g=n=>numv('number',n);const max=g('Treadmill Maximum Incline Level')??15,g0=g('Treadmill Real Grade At Zero'),gm=g('Treadmill Real Grade At Maximum');
   if(gm==null){prev.innerHTML='';return;}const z=g0??0,step=[1,2,3,5].find(q=>max%q===0&&max/q<=8)??Math.ceil(max/6),cells=[];for(let l=0;l<=max;l+=step)cells.push(`<div><small>${W("settings.lvl")} ${l}</small><b>${(z+l/max*(gm-z)).toFixed(1)}%</b></div>`);
   const html=`<p>${W("settings.treadmill_incline_by_level")}${g0==null?` <em>${W("settings.grade_at_0_appears_after_flashing")}</em>`:''}</p><div class="ds-calrow">${cells.join('')}</div>`;if(prev.innerHTML!==html)prev.innerHTML=html;});
- const foot=tx(el('p','ds-foot'),"settings.settings_are_stored_on_the_treadmill");wrap.append(foot);foot.remove(); // 12.10: footer note removed (Anton)
+ const foot=tx(el('p','ds-foot'),"settings.settings_are_stored_on_the_treadmill");wrap.append(foot);foot.remove(); // 12.10: footer note removed (UI)
  function paint(){if(profileSync&&selectedProfile&&Object.entries(personal).every(([n,k])=>{const e=ent(['Gender','HR Max Mode','HR Zone Method'].includes(n)?'select':'number',n);return String(e?.value??e?.state)===String(selectedProfile[k]);}))profileSync=false;for(const [n,id,args]of TXT)ST(n,W(id,...args));
   ST(cards.hr.querySelector('.ds-head h3'),W("settings.tab.hr")+' · '+(selectedProfile?.name||'…'));ST(cards.hr.querySelector('.ds-head p'),(profileSync?W("settings.waiting_for_the_selected_user_s"):'')+W("settings.settings_for_the_selected_user_age"));
   foot.hidden=active==='look'; // appearance lives in the browser, not on the treadmill
   const fresh=controls.fresh(),st=controls.state();ST(banner,!fresh?W("settings.no_connection_to_the_treadmill_view"):st!=='stopped'?(active==='speed'?'':W("settings.stop_the_treadmill_to_change_settings")):'');banner.hidden=!banner.textContent;
-  for(const b of tabs.querySelectorAll('.ds-tab'))b.classList.toggle('on',b.dataset.id===active);for(const [id,c]of Object.entries(cards))c.hidden=id!==active;
+  const hasYpoo=!!ent('switch','YPOO Console');
+  const consoleTab=tabs.querySelector('.ds-tab[data-id="consoles"]');
+  consoleTab.hidden=!hasYpoo;
+  consoleTab.style.display=hasYpoo?'':'none';
+  if(active==='consoles'&&!hasYpoo)active='safety';
+  for(const b of tabs.querySelectorAll('.ds-tab'))b.classList.toggle('on',b.dataset.id===active);for(const [id,c]of Object.entries(cards))c.hidden=id!==active;paintSettingsDrawer();
   for(const row of rows){const [dom,name,,unitKey,ro]=row.f,unit=W(unitKey),d=ent(dom,name),ok=fresh&&!!d,v=d?val(dom,name):null,show=ok&&v!=null&&v!==''?(row.opt.dec!=null&&Number.isFinite(+v)?(+v).toFixed(row.opt.dec):String(v)):'—';
    if(ro){ST(row.val,dom==='switch'&&ok?(v==='ON'||v===true||v==='on'?W("settings.on"):W("settings.off")):show+(ok&&unit&&show!=='—'?' '+unit:''));row.box.classList.toggle('off',!ok);continue;}
    if(row.opt.hidden)continue;if(row.opt.show){row.box.hidden=!row.opt.show();}
@@ -833,7 +1046,7 @@ c.onclick=async e=>{if(e.target.closest('.ab-dchk')){const pending=chk(true);pai
    const dis=!ok||(!canEdit(row)&&row.state!=='busy');row.box.classList.toggle('off',!ok);row.box.classList.toggle('err',row.state==='err');
    ST(row.hint,row.state==='err'?row.msg:ok?hint+range:(d?hint:W("settings.appears_after_flashing_or_no_connection")));
    ST(row.stat,row.state==='busy'?'⏳':row.state==='ok'?'✓':row.state==='err'?'✕':'');row.stat.className='ds-stat '+row.state;
-   if(dom==='switch'){const on=v==='ON'||v===true||v==='on';row.tg.classList.toggle('on',ok&&on);row.tg.setAttribute('aria-checked',String(!!on));row.tg.disabled=dis;}
+   if(dom==='switch'){const on=v==='ON'||v===true||v==='on';row.tg.classList.toggle('on',ok&&on);row.tg.setAttribute('aria-checked',String(!!on));row.tg.disabled=dis;if(row.paintYpoo)row.paintYpoo(ok,on,v,st);}
    else if(row.opt.slider){const cv=row.opt.cur?val(...row.opt.cur):null,x=d?.value??d?.state;if(d){row.rg.min=d.min_value;row.rg.max=d.max_value;row.rg.step=d.step;}row.rg.disabled=dis;if(!row.dirty&&document.activeElement!==row.rg){const y=cv!=null&&cv!==''?cv:x;if(y!=null&&y!==''){row.rg.value=y;ST(row.rv,Math.round(+y)+(unit?' '+unit:''));}else ST(row.rv,'—');}}
    else if(dom==='select'){const opts=d?.option??d?.options??[];const segMode=opts.length>0&&opts.length<=5;row.seg.hidden=!segMode;row.sel.hidden=segMode||!opts.length;
     if(row.seg.dataset.o!==JSON.stringify(opts)){row.seg.dataset.o=JSON.stringify(opts);row.seg.replaceChildren(...opts.map(o=>{const b=el('button');b.dataset.v=o;b.onclick=()=>{if(!b.classList.contains('on'))send(row,o);};return b;}));row.sel.replaceChildren(...opts.map(o=>{const x=el('option');x.value=o;return x;}));}
@@ -841,5 +1054,5 @@ c.onclick=async e=>{if(e.target.closest('.ab-dchk')){const pending=chk(true);pai
    else{row.inp.disabled=dis;for(const b of row.btns)b.disabled=dis;if(d){row.inp.min=d.min_value;row.inp.max=d.max_value;row.inp.step=d.step;}if(!row.dirty&&document.activeElement!==row.inp)row.inp.value=ok?(v??''):'';}}
   for(const p of painters)p();}
  let painted=false;
- return {personalBusy(){return busy||rows.some(r=>personal[r.f[1]]&&r.dirty);},setProfile(profile,ready){if(selectedProfile?.id!==profile?.id||Object.values(personal).some(k=>selectedProfile?.[k]!==profile?.[k]))profileSync=!!profile;selectedProfile=profile;profileReady=!!profile&&ready;paint();},openHR(){active='hr';try{localStorage.setItem(LK,active);}catch{}paint();},render(){if(painted&&!wrap.getClientRects().length)return;painted=true;paint();}};
+ return {personalBusy(){return busy||rows.some(r=>personal[r.f[1]]&&r.dirty);},setProfile(profile,ready){if(selectedProfile?.id!==profile?.id||Object.values(personal).some(k=>selectedProfile?.[k]!==profile?.[k]))profileSync=!!profile;selectedProfile=profile;profileReady=!!profile&&ready;paint();},openHR(){v40SettingsDetail();active='hr';try{localStorage.setItem(LK,active);}catch{}paint();},render(){if(painted&&!wrap.getClientRects().length)return;painted=true;paint();}};
 }};

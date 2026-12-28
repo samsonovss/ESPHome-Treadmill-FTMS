@@ -126,12 +126,22 @@ const RoutesLib=(()=>{
  const zwUrl=()=>{try{return localStorage.getItem('tm.zwcat.url')||ZW_URL;}catch{return ZW_URL;}};
  let zw=null,zwFailAt=0,zwError=null,zwLoading=null;
  // 18.10: the catalog saved last time is used at once (no wait on «Zwift»); it is re-fetched only when older than a day
- try{const c=JSON.parse(localStorage.getItem(ZWK)||'null');if(c&&Array.isArray(c.routes))zw=c;}catch{}const zwGeoms=new Map(),zwGeomLoading=new Map(),zwSynth=new Map();
- try{const c=JSON.parse(localStorage.getItem(ZWK)||'null');if(c?.url===zwUrl()&&Array.isArray(c.routes))zw=c;}catch{}
- async function zwLoad(force=false){if(zwLoading)return zwLoading;if(!force&&(zw&&Date.now()-(zw.at||0)<864e5||Date.now()-zwFailAt<6e5))return;zwLoading=(async()=>{
-   try{const u=zwUrl(),r=await fetch(u+'index.json',{cache:'no-cache'});if(!r.ok)throw Error(rt('routes.error.http',r.status));const j=await r.json();if(!Array.isArray(j.routes))throw Error(rt('routes.error.zwiftMissingList'));
-    zw={url:u,at:Date.now(),generated:j.generated,estep:j.estep||100,routes:j.routes};zwSynth.clear();try{localStorage.setItem(ZWK,JSON.stringify(zw));}catch{}zwError=null;}
-   catch(e){zwFailAt=Date.now();zwError=zw?null:e;}finally{zwLoading=null;notify();}})();return zwLoading;}
+ const zwGeoms=new Map(),zwGeomLoading=new Map(),zwSynth=new Map();
+ try{const c=JSON.parse(localStorage.getItem(ZWK)||'null');if(c?.url===zwUrl()&&Array.isArray(c.routes)&&c.routes.length)zw=c;}catch{}
+ async function zwLoad(force=false){
+  if(zwLoading)return zwLoading;
+  if(!force&&((zw&&Date.now()-zw.at<864e5)||Date.now()-zwFailAt<6e5))return;
+  zwError=null;
+  zwLoading=Promise.resolve().then(async()=>{
+   const u=zwUrl(),abort=new AbortController(),timer=setTimeout(()=>abort.abort(),12000);
+   try{const r=await fetch(u+'index.json',{cache:'no-cache',signal:abort.signal});if(!r.ok)throw Error(rt('routes.error.http',r.status));
+    const j=await r.json();if(!Array.isArray(j.routes)||!j.routes.length)throw Error(rt('routes.error.zwiftMissingList'));
+    zw={url:u,at:Date.now(),generated:j.generated,estep:j.estep||100,routes:j.routes};zwSynth.clear();zwFailAt=0;
+    try{localStorage.setItem(ZWK,JSON.stringify(zw));}catch{}
+   }catch(e){zwFailAt=Date.now();zwError=zw?null:e;}
+   finally{clearTimeout(timer);zwLoading=null;notify();}
+  });return zwLoading;
+ }
  async function zwGeom(slug){if(zwGeoms.has(slug))return zwGeoms.get(slug);if(zwGeomLoading.has(slug))return zwGeomLoading.get(slug);
   const p=(async()=>{try{const r=await fetch(zwUrl()+'routes/'+encodeURIComponent(slug)+'.json');if(!r.ok)throw Error(rt('routes.error.http',r.status));const j=await r.json();if(!Array.isArray(j.pts)||j.pts.length<2)throw Error(rt('routes.error.zwiftEmptyRoute'));zwGeoms.set(slug,j.pts);notify();return j.pts;}finally{zwGeomLoading.delete(slug);}})();
   zwGeomLoading.set(slug,p);return p;}

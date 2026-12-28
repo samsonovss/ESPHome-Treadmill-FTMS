@@ -1,8 +1,10 @@
 'use strict';
 // Real-data adapter for the embedded concept page. Reads firmware entities only; commands go through
-// TreadmillControls (same safety rules as before), nudges reuse the existing nudge buttons.
-const ConceptLive={api({controls,t}){
- const ent=k=>controls.entities.get(k),val=k=>{const d=ent(k);return d?.value??d?.state;};
+// TreadmillControls (same safety rules as before). Card nudges (speed/incline ±) send Set Speed /
+// Set Incline through controls.command(): allowed() already gates on a running belt, fresh state and
+// board.mode==='manual' for speed, so the regulator modes keep their buttons disabled like the firmware guard.
+const ConceptLive={api({controls,t,connecting=()=>false}){
+ const ent=k=>controls.entities.get(k),val=k=>{const d=ent(k);if(d?._cached&&(k==='select/workout_program'||k==='select/map'))return null;return d?.value??d?.state;};
  const num=k=>{if(!controls.shown())return null;const d=ent(k);if(!d||d.value===''||d.value==null)return null;const v=Number(d.value);return Number.isFinite(v)?v:null;};
  const pulseMode=p=>['Pulse Zone','Fat Burn','Recovery run'].includes(p),mmss=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
  const names={None:t('live.program_quick_start'),'Pulse Zone':t('live.program_hr_zone'),'Fat Burn':t('live.program_fat_burn'),'Recovery run':t('live.program_recovery'),HIIT:'HIIT',Fartlek:t('live.program_fartlek')};
@@ -21,8 +23,10 @@ const ConceptLive={api({controls,t}){
  function allRoutes(){const b=builtins();if(!RL)return b;if(['treadmill_real_grade_at_maximum','treadmill_real_grade_at_zero','treadmill_maximum_incline_level','board_max_incline'].every(k=>num('number/'+k)!=null))RL.setCal({real:1,g0:num('number/treadmill_real_grade_at_zero')??0,gmax:num('number/treadmill_real_grade_at_maximum')??15,max:num('number/treadmill_maximum_incline_level')??15,mstep:(()=>{const bm=num('number/board_max_incline'),ml=num('number/treadmill_maximum_incline_level'),d=bm&&ml>=1&&bm>ml?bm/ml:1;return Math.max(0.1,Math.round(10/d)/10);})() /* incline step = board step (Motor board → Incline step), 12.10 */});if(!RL.loaded())RL.load();RL.zwLoad();const l0=RL.byName(b),lib={...l0,...RL.zwByName({...b,...l0})},a=RL.active();const out={...b,...lib};if(a&&!customName())out[a.name+' (на дорожке)']={points:a.points,endKm:a.points.at(-1)[0],active:true};return out;}
  function route(){const m=controls.fresh()?val('select/map'):null;if(m===RL?.CUSTOM){RL.refreshActive();const n=customName(),a=RL.active();const r=n?allRoutes()[n]:null;return a?{name:n??a.name,points:a.points,geom:r?.geom??null,detail:r?.detail}:null;}
   const r=m&&m!=='None'?builtins()[m]:null;return r?{name:m,points:r.points}:null;}
- let latch=null;
- const nudgeBtn=(k,dir)=>document.getElementById('nudge-'+k+'-'+(dir>0?'plus':'minus'));
+ let latch=null, warmRoute=null, idleOffset=null, phaseReport=null, previousStatus=null, stoppedStatus=null;
+ // Card nudge step: speed follows the handrail step entity (same 0.1 grid as Set Speed, fallback 0.5);
+ // incline uses the Set Incline entity step (1 level).
+ const nudgeStep=k=>{if(k!=='speed')return controls.traits(k)?.step??1;const hs=Number(ent('number/handrail_speed_step')?.value);return Number.isFinite(hs)&&hs>0?hs:0.5;};
  return {
   snapshot(){const fresh=controls.fresh(),p=fresh?val('select/workout_program'):null,r=route(),z=zones(),st0=controls.state(),running=st0==='running'||st0==='paused';
    // Firmware overwrites Set Warm-up/Run/Cool-down with REMAINING minutes while running, so latch the plan while stopped.
@@ -38,25 +42,58 @@ const ConceptLive={api({controls,t}){
    else if(mode==='fartlek'){const g=String(val('text/fartlek_plan')??'').split(',').map(x=>x.split('/').map(Number)).filter(a=>a[0]>0&&a[1]>0);total=g.reduce((s,a)=>s+a[0],0)||null;sub=g.length?t('live.fartlek_summary',g.length,Math.min(...g.map(a=>a[1])),Math.max(...g.map(a=>a[1]))):t('live.no_plan');}
    else if(mode!=='map'){const run=n('set_run_time')*60;if(run)total=warm+run+(byPulse?cool:0);}   // route: length is in km — no time total (was 1:06:00 from the pulse program's Run Time)
    if(mode==='pulse')sub=z?t('live.pulse_target',z.z,z.target[0],z.target[1]):t('live.no_selected_data');
-   if(mode==='map')sub=t('live.map_incline')+(byPulse?(z?t('live.map_hr',z.z,z.target[0],z.target[1]):t('live.hr_speed')):t('live.manual_speed'));if(mode==='manual')sub=fresh?t('live.manual_control'):t('live.offline');
+   if(mode==='map')sub=t('live.map_incline')+(byPulse?(z?t('live.map_hr',z.z,z.target[0],z.target[1]):t('live.hr_speed')):t('live.manual_speed'));if(mode==='manual')sub=fresh?t('live.manual_control'):connecting()?'':t('live.offline');
    const name=(p?names[p]??p:'—')+(r&&mode!=='map'?' · '+r.name:mode==='map'?' · '+r.name:'');
    // Real phase from firmware "Status" text sensor (remaining time is published by the firmware).
-   const st=String(val('text_sensor/status')??''),rem=x=>x?(+x[1])*60+(+x[2]):null;let phase=null,prem=null,wait=null,cycLeft=null;
-   if(/^Warm-up/.test(st)){phase='warm';prem=rem(st.match(/\((\d+):(\d+)\)/));const w=st.match(/Need (\d+)/);wait=/Wait pulse/.test(st)?'pulse':w?+w[1]:null;if(/Done/.test(st)){phase='run';prem=null;}}
+   const statusEntity=ent('text_sensor/status');
+   if(!running){if(fresh&&previousStatus)stoppedStatus=previousStatus;phaseReport=null;previousStatus=null;}
+   else if(statusEntity&&statusEntity!==stoppedStatus&&!statusEntity._cached)previousStatus=statusEntity;
+   const rawStatus=statusEntity===stoppedStatus||statusEntity?._cached?'':String(val('text_sensor/status')??'');
+   // Pause replaces Status, not the workout phase. Retain the report until Status is restored.
+   const st=rawStatus==='Pause'&&phaseReport?phaseReport.status:rawStatus;
+   const rem=x=>x?(+x[1])*60+(+x[2]):null;let phase=null,prem=null,wait=null,cycLeft=null;
+   if(rawStatus==='Pause'&&phaseReport)({phase,prem,wait,cycLeft}=phaseReport);
+   else if(/^Warm-up/.test(st)){phase='warm';prem=rem(st.match(/\((\d+):(\d+)\)/));const w=st.match(/Need (\d+)/);wait=/Wait pulse/.test(st)?'pulse':w?+w[1]:null;if(/Done/.test(st)){phase='run';prem=null;}}
    else if(/^Cool-down/.test(st)){phase='cool';prem=rem(st.match(/\((\d+):(\d+)\)/));if(/Done/.test(st))phase='done';}
    else if(/^(HIIT )?High |^Recovery /.test(st)){phase=/^Recovery /.test(st)?'rest':'work';prem=rem(st.match(/\((\d+):(\d+)\)\s*$/));const c=st.match(/C:(\d+)/);cycLeft=c?+c[1]:null;}
    else if(/^Fartlek \d+\/\d+ /.test(st)){phase=/ Fast /.test(st)?'work':'rest';prem=rem(st.match(/\((\d+):(\d+)\)\s*$/));}
+   else if(/^Route: Running/.test(st)||mode==='map'&&/^(?:Route|Z\d+ \d+-\d+) · \d+(?:\.\d+)? km left$/.test(st))phase='run';
    else if(/^Fartlek: done/.test(st))phase='done';
    else if(/^HIIT/.test(st))phase='hiit';
    else if(/^Program: Done/.test(st))phase='done';
    else if(/(^|, )Z\d: .*\((\d+):(\d+)\)\s*$/.test(st)){phase='run';prem=rem(st.match(/\((\d+):(\d+)\)\s*$/));}
+   else if(mode==='manual'&&/^Manual Mode \((\d+):(\d+)\)$/.test(st)){phase='run';prem=rem(st.match(/\((\d+):(\d+)\)$/));}
+   // Running and Status arrive separately. Manual Mode itself can precede Warm-up.
+   // Use the known start plan, then let explicit phase telemetry take precedence.
+   if(running&&!phase&&/^(?:Idle|Manual Mode|)$/.test(st)){
+    const warmKnown=num('number/set_warm-up_time')!=null;
+    if(warmKnown&&warm>0&&(!phaseReport||phaseReport.starting)&&t0<warm){phase='warm';prem=warm-t0;}
+    else if(mode==='manual'&&warmKnown&&(warm===0||phaseReport?.phase==='run'||
+      (st===''&&phaseReport?.phase==='warm'&&!phaseReport.wait&&val('select/warm-up_mode')==='Time'&&t0>=warm))){
+     phase='run';const run=n('set_run_time')*60;
+     if(run>0&&(!warm||st===''))prem=Math.max(0,run-Math.max(0,t0-warm));
+    }
+   }
+   if(running&&phase&&rawStatus!=='Pause')phaseReport={phase,prem,wait,cycLeft,status:st,starting:phase==='warm'&&!/^Warm-up/.test(st)};
+   // Status and distance offset are separate events. After observing a route warm-up,
+   // keep route progress at zero until its offset arrives, not just until Status changes.
+   const offsetEntity=ent('sensor/route_km_offset'),offset=num('sensor/route_km_offset'),dist=num('sensor/treadmill_distance');
+   if(fresh){
+    if(!running||mode!=='map'){warmRoute=null;idleOffset=offsetEntity;}
+    else if(phase==='warm'){
+     warmRoute??={firstOffset:offsetEntity,moved:false};
+     if(dist>0)warmRoute.moved=true;
+    }
+    if(warmRoute&&offset!=null&&!offsetEntity._cached&&offsetEntity!==idleOffset&&
+       (offset>0||(offset===0&&dist===0&&!warmRoute.moved&&offsetEntity!==warmRoute.firstOffset))&&phase!=='warm')warmRoute=null;
+   }
    const plan={warm,run:n('set_run_time')*60,cool};
    const hr=num('sensor/heart_rate');
    const notice=controls.notice?t(controls.notice):'';
    // warm-up pulse threshold (firmware: base + (max − base) × Warm-up Target HR %) from the HR Zones bounds b (50…100 %)
    const wuHr=(()=>{const b=String(val('text_sensor/hr_zones')??'').match(/b=([\d.,]+)/)?.[1]?.split(',').map(Number),pc=num('number/warm-up_target_hr')??60;return b?.length===6&&b.every(Number.isFinite)?Math.round(b[0]+(b[5]-b[0])*(pc-50)/50):null;})();
-   return {wuHr,routeOff:num('sensor/route_km_offset')??0,warmUp:phase==='warm',state:controls.state()==='unknown'?'stopped':controls.state(),fresh,mode,byPulse,name,sub,total,zones:z,route:r?.points??null,routeGeom:r?.geom??null,motorTemp:num('sensor/motor'),minSave:num('number/min_workout_to_save'),freeRunAvail:!!ent('switch/free_running_mode'),freeRun:controls.fresh()&&[true,'ON'].includes(val('switch/free_running_mode')),beltPos:num('sensor/my_distance'),belt:{L:num('number/tm_length'),A:num('number/tm_accel'),D:num('number/tm_decel')},hrLink:controls.shown()?val('text_sensor/pulse_monitor'):null,appLink:controls.shown()?val('text_sensor/zwift'):null,btModel:controls.shown()?val('text_sensor/bt_model'):null,ftmsStatus:controls.shown()?val('text_sensor/ftms_status'):null,overheatLimit:num('number/overheat_stop_temperature'),routeDetail:r?.detail??null,routeName:r?.name??null,hiit,notice,status:st,phase,prem,wait,cycLeft,plan,phaseStart:num('sensor/phase_start'),
-    sample:{t:num('sensor/treadmill_time'),hr:hr>0?hr:null,spd:num('sensor/treadmill_speed')??num('sensor/treadmill_speed_motor'),inc:num('sensor/treadmill_incline'),dist:num('sensor/treadmill_distance'),cal:num('sensor/calories_burned')}};},
+   return {connecting:connecting(),wuHr,routeOff:offset??0,routeOffsetPending:!!warmRoute,warmUp:phase==='warm',state:controls.state()==='unknown'?'stopped':controls.state(),fresh,mode,byPulse,name,sub,total,zones:z,route:r?.points??null,routeGeom:r?.geom??null,motorTemp:num('sensor/motor'),minSave:num('number/min_workout_to_save'),freeRunAvail:!!ent('switch/free_running_mode'),freeRun:controls.fresh()&&[true,'ON'].includes(val('switch/free_running_mode')),beltPos:num('sensor/my_distance'),belt:{L:num('number/tm_length'),A:num('number/tm_accel'),D:num('number/tm_decel')},hrLink:controls.shown()?val('text_sensor/pulse_monitor'):null,appLink:controls.shown()?val('text_sensor/zwift'):null,btModel:controls.shown()?val('text_sensor/bt_model'):null,ftmsStatus:controls.shown()?val('text_sensor/ftms_status'):null,overheatLimit:num('number/overheat_stop_temperature'),routeDetail:r?.detail??null,routeName:r?.name??null,hiit,notice,noticeKey:controls.notice,status:st,phase,prem,wait,cycLeft,plan,phaseStart:num('sensor/phase_start'),
+    sample:{t:num('sensor/treadmill_time'),hr:hr>0?hr:null,spd:num('sensor/treadmill_speed')??num('sensor/treadmill_speed_motor'),inc:num('sensor/treadmill_incline'),dist,cal:num('sensor/calories_burned')}};},
   libraryOwner:()=>window.treadmillHistoryOwner||'',
   programs:(()=>{const hc=typeof TreadmillHistory!=='undefined'?new TreadmillHistory.Client():null;return {
    cache:new Map(),rev:()=>num('sensor/programs_revision'),
@@ -82,7 +119,7 @@ const ConceptLive={api({controls,t}){
    }finally{clearTimeout(timer);}
   },
   history:(()=>{const hc=typeof TreadmillHistory!=='undefined'?new TreadmillHistory.Client():null,num=v=>v===''||v==null?null:(Number.isFinite(+v)?+v:null);
-   const parse=text=>{const lines=text.trim().split(/\r?\n/),head=lines.shift().split(','),ix=k=>head.indexOf(k);const keep=['status','incline_level','incline_pct','target_zone'].map(ix),prev=[];/* compact CSV: empty = previous value */return lines.map(l=>{const c=l.split(',');for(const i of keep)if(i>=0){if(c[i]==='')c[i]=prev[i]??'';else prev[i]=c[i];}return c;}).filter(c=>c[ix('status')]!=='paused').map(c=>({t:num(c[ix('elapsed_s')])??num(c[ix('time_s')]),hr:(v=>v>0?v:null)(num(c[ix('heart_rate')])),spd:num(c[ix('speed_kmh')]),inc:num(c[ix('incline_level')])??num(c[ix('incline_pct')]),dist:num(c[ix('distance_km')]),cal:num(c[ix('calories')]),tz:num(c[ix('target_zone')]),tm:num(c[ix('time_s')])??num(c[ix('elapsed_s')])})).filter(r=>r.t!=null);};
+   const parse=text=>{const lines=text.trim().split(/\r?\n/),head=lines.shift().split(','),ix=k=>head.indexOf(k);const keep=['status','incline_level','incline_pct','target_zone','zone'].map(ix),prev=[];/* compact CSV: empty = previous value */return lines.map(l=>{const c=l.split(',');for(const i of keep)if(i>=0){if(c[i]==='')c[i]=prev[i]??'';else prev[i]=c[i];}return c;}).filter(c=>c[ix('status')]!=='paused').map(c=>({t:num(c[ix('elapsed_s')])??num(c[ix('time_s')]),hr:(v=>v>0?v:null)(num(c[ix('heart_rate')])),spd:num(c[ix('speed_kmh')]),inc:num(c[ix('incline_level')])??num(c[ix('incline_pct')]),dist:num(c[ix('distance_km')]),cal:num(c[ix('calories')]),tz:num(c[ix('target_zone')]),zone:num(c[ix('zone')]),tm:num(c[ix('time_s')])??num(c[ix('elapsed_s')])})).filter(r=>r.t!=null);};
    return {
     meta:new Map(),
     // summaries=1 (new firmware) embeds each summary JSON in the list: one request instead of one per workout.
@@ -96,7 +133,11 @@ const ConceptLive={api({controls,t}){
       if(!page||!Array.isArray(page.items)||page.items.length>20||page.items.some(x=>!TreadmillHistory.validId(x.id)))throw Error('historyInvalid');
       if(descending===null)descending=page.order==='desc';else if(descending!==(page.order==='desc'))throw Error('historyInvalid');
       let previous=after;
-      for(const x of page.items){if(seen.has(x.id)||(previous&&(descending?x.id>=previous:x.id<=previous)))throw Error('historyInvalid');previous=x.id;seen.add(x.id);out.push(x.id);if(x.summary&&typeof x.summary==='object')this.meta.set(x.id,x.summary);}
+      for(const x of page.items){if(seen.has(x.id)||(previous&&(descending?x.id>=previous:x.id<=previous)))throw Error('historyInvalid');previous=x.id;seen.add(x.id);
+       // CSV-only remnants have no owner or totals. Keep validating the raw cursor,
+       // but do not request a known missing JSON. Older servers omit this flag.
+       if(x.summary_available===false&&!x.summary)continue;
+       out.push(x.id);if(x.summary&&typeof x.summary==='object')this.meta.set(x.id,x.summary);}
       if(page.next!=null&&page.next!==''&&(!TreadmillHistory.validId(page.next)||(after&&(descending?page.next>=after:page.next<=after))||(previous&&(descending?page.next>previous:page.next<previous))))throw Error('historyInvalid');
       // Old firmware ignores order=desc: don't auto-open an old record mid-scan.
       const ids=descending?[...out]:[...out].reverse();await onPage?.(ids,descending||!page.next);
@@ -147,5 +188,17 @@ const ConceptLive={api({controls,t}){
   can:k=>controls.allowed(k),command:k=>controls.command(k),
   // RunFree: firmware switch remembers the previous mode (e.g. pulse) and restores it when turned off; from STOP it starts free running.
   async freeRun(on){const d=ent('switch/free_running_mode');if(!d||!controls.fresh()||controls.state()==='paused')return false;try{/* 16.10: from STOP the switch alone doesn't move the belt (firmware marks Free Run active before its start block) — start like ▶ first, then switch on (Nextion does switch + start_manual) */if(on&&controls.state()==='stopped'){if(!await controls.command('start'))return false;await new Promise(r=>setTimeout(r,1500));}const r=await controls.send('/switch/'+encodeURIComponent(d.name)+(on?'/turn_on':'/turn_off'));return !!r.ok;}catch{return false;}},
-  canNudge:k=>{const b=nudgeBtn(k,1);return !!b&&!b.disabled;},nudge:(k,dir)=>{const b=nudgeBtn(k,dir);if(b&&!b.disabled)b.click();}};
+  canNudge:k=>controls.allowed(k)&&!!controls.traits(k),
+  nudgePendingOther:k=>controls.fresh()&&controls.state()==='running'&&!!controls.traits(k)&&controls.entities.has('sensor/treadmill_'+k)&&(k!=='speed'||controls.board.mode==='manual')&&controls.pending.size>0&&[...controls.pending.keys()].every(x=>['speed','incline'].includes(x)&&x!==k),
+  nudge:(k,dir)=>{const tr=controls.traits(k);if(!tr||!controls.allowed(k))return;
+   // Base on the in-flight target when one is pending (rapid clicks stack), else the live sensor, else the set entity.
+   const pend=controls.pending.get(k);
+   let cur=pend?pend.value:Number(ent('sensor/treadmill_'+k)?.value);
+   if(!Number.isFinite(cur))cur=Number(ent('number/set_'+k)?.value);
+   if(!Number.isFinite(cur))cur=tr.min;
+   const st=nudgeStep(k);
+   let n=Math.round((cur-tr.min)/tr.step)+Math.round(dir*st/tr.step);
+   let v=tr.min+n*tr.step;
+   v=Math.min(tr.max,Math.max(tr.min,v));
+   controls.command(k,+(+v).toFixed(4));}};
 }};

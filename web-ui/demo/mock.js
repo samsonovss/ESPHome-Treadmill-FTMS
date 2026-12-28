@@ -10,6 +10,7 @@ const HISTORY=/*DEMO_HISTORY*/[],SEED=/*DEMO_ENTITIES*/[],VERSION=/*DEMO_VERSION
 const E=new Map(),DEC=new Map(),UNIT=new Map(),listeners=new Set();
 for(const e0 of SEED){const i=e0.id.indexOf('/'),e={domain:e0.id.slice(0,i),name:e0.id.slice(i+1),...e0};E.set(e.id,e);
  const m=String(e.state??'').match(/^(-?\d+)(?:\.(\d+))?\s*(.*)$/);DEC.set(e.id,m?(m[2]||'').length:0);UNIT.set(e.id,m?m[3]:'');}
+for(const [id,d] of [['sensor/Route KM Offset',6],['sensor/Phase Start',0]]){E.set(id,{id,domain:'sensor',name:id.split('/')[1],value:0,state:'0'});DEC.set(id,d);UNIT.set(id,'');}
 const ent=id=>E.get(id),num=id=>{const v=Number(ent(id)?.value);return Number.isFinite(v)?v:0;},str=id=>String(ent(id)?.value??'');
 const emit=e=>{const data=JSON.stringify(e);for(const l of listeners)l('state',data);};
 function set(id,v){const e=ent(id);if(!e)return;let value=v,state;
@@ -42,7 +43,14 @@ function cfgNow(){return {program:str('select/Workout Program'),warm:num('number
  weight:num('number/weight')||72,maxLvl:num('number/Treadmill Maximum Incline Level')||15,g0:num('number/Treadmill Real Grade At Zero'),gmax:num('number/Treadmill Real Grade At Maximum')||15};}
 
 // One simulated second. x = session state, cfg = settings at the start, manual = live Set Speed/Incline (or null).
-function step(x,cfg,manual){const h=x.hr0??hrModel(),seg=x.plan.find(s=>x.t>=s.a&&x.t<s.a+s.d),left=seg?seg.a+seg.d-x.t:0;let tgt=x.tgt??3,inc=x.inc??0,st='';
+function step(x,cfg,manual){const h=x.hr0??hrModel();let seg=x.plan.find(s=>x.t>=s.a&&x.t<s.a+s.d);
+ if(x.route){const end=manual?.route?.at(-1)?.[0]??Infinity,w=cfg.warm*60;
+  if(x.t<w){seg={k:'warm',a:0,d:w};x.routeOff=x.dist;}
+  else{if(x.routeStart==null){x.routeStart=x.t;x.routeOff=x.dist;}
+   if(x.routeCoolStart==null&&x.dist-x.routeOff>=end)x.routeCoolStart=x.t;
+   if(x.routeCoolStart!=null){seg=x.t<x.routeCoolStart+cfg.cool*60?{k:'cool',a:x.routeCoolStart,d:cfg.cool*60}:null;}
+   else seg={k:PULSE.includes(cfg.program)?'run':'man',a:x.routeStart,d:Infinity,z:cfg.zone};}}
+ const left=seg?seg.a+seg.d-x.t:0;let tgt=x.tgt??3,inc=x.inc??0,st='';
  const reg=(z)=>{const lo=h.b[z-1],hi=h.b[z];if(x.t%cfg.adj===0){if(x.hr<lo-3)tgt+=x.hr<lo-12?0.5:0.2;else if(x.hr>hi+2)tgt-=x.hr>hi+10?0.5:0.2;}return [lo,hi];};
  if(!seg){if(x.plan.length){x.done=true;st=cfg.program==='Fartlek'?'Fartlek: done':'Program: Done';}else{tgt=manual?.spd??tgt;inc=manual?.inc??inc;}}
  else if(seg.k==='warm'){tgt=Math.min(cfg.wEnd,cfg.wStart+(cfg.wEnd-cfg.wStart)*(x.t-seg.a)/Math.max(1,seg.d));inc=0;st=`Warm-up: (${mmss(left)})`;}
@@ -52,16 +60,17 @@ function step(x,cfg,manual){const h=x.hr0??hrModel(),seg=x.plan.find(s=>x.t>=s.a
  else if(seg.k==='rest'){tgt=cfg.low;st=`Recovery ${cfg.low.toFixed(1)} km/h, C:${seg.c} (${mmss(left)})`;}
  else if(seg.k==='fk'){if(seg.z)reg(seg.z);else tgt=seg.s;if(seg.i!=null)inc=seg.i;const fast=seg.z?seg.z>=3:seg.s>=8;st=`Fartlek ${seg.n}/${seg.N} ${fast?'Fast':'Easy'} ${seg.z?'Z'+seg.z:seg.s.toFixed(1)} (${mmss(left)})`;}
  else if(seg.k==='man'){tgt=manual?.spd??tgt;inc=manual?.inc??inc;}
- if(x.route&&manual?.route)inc=routeLevel(manual.route,x.dist);
+ if(x.route&&manual?.route&&seg&&seg.k!=='warm'&&seg.k!=='cool'){inc=routeLevel(manual.route,Math.max(0,x.dist-(x.routeOff??0)));if(!PULSE.includes(cfg.program))st='Route: Running';else st=`Z${cfg.zone}: ${h.b[cfg.zone-1]}-${h.b[cfg.zone]} bpm (0:00)`;}
+ if(x.route)x.phaseStart=seg?.a??x.t;
  tgt=Math.max(0.6,Math.min(16,Math.round(tgt*10)/10));x.tgt=tgt;x.inc=inc;
  x.spd=x.spd<tgt?Math.min(tgt,x.spd+0.5):Math.max(tgt,x.spd-0.5);
  const grade=(cfg.g0+(cfg.gmax-cfg.g0)*inc/cfg.maxLvl)/100,run=x.spd>=7,mpm=x.spd*1000/60;
  const hrT=Math.min(h.max-2,(run?78+7.6*x.spd:60+9.8*x.spd)+150*grade*(x.spd/6)+(x.fit??0));
  x.hr+=(hrT-x.hr)*0.035+(rnd()-0.5)*0.8;
  const vo2=(run?0.2*mpm+0.9*mpm*grade:0.1*mpm+1.8*mpm*grade)+3.5;
- x.cal+=vo2/3.5*3.5*cfg.weight/200/60;x.dist+=x.spd/3600;x.asc=(x.asc??0)+Math.max(0,grade)*x.spd/3.6;
+ x.cal+=vo2/3.5*3.5*cfg.weight/200/60;x.dist+=x.spd/3600;if(x.route&&seg?.k==='warm')x.routeOff=x.dist;x.asc=(x.asc??0)+Math.max(0,grade)*x.spd/3.6;
  const z=zoneOf(x.hr,h.b);x.zs[z]++;x.status=st;x.t++;
- const ph=st.startsWith('Warm-up')?'W':st.startsWith('Cool-down')?'C':/^High |^Fartlek .* Fast /.test(st)?'H':/^Recovery |^Fartlek .* Easy /.test(st)?'L':/^Z\d:/.test(st)?'R':'';
+ const ph=st.startsWith('Warm-up')?'W':st.startsWith('Cool-down')?'C':/^High |^Fartlek .* Fast /.test(st)?'H':/^Recovery |^Fartlek .* Easy /.test(st)?'L':/^Z\d:|^Route: Running/.test(st)?'R':'';
  if(ph&&ph!==x.ph){x.phases.push([x.t-1,ph]);x.ph=ph;}
  x.rows.push([x.t,x.t,Math.round(x.hr),+x.spd.toFixed(1),+inc.toFixed(1),+x.dist.toFixed(5),+x.cal.toFixed(2),0,z,PULSE.includes(cfg.program)?cfg.zone:0,grade*100]);}
 function routeLevel(pts,km){let l=pts[0]?.[1]??0;for(const p of pts){if(p[0]>km)break;l=p[1];}return l;}
@@ -100,12 +109,14 @@ let S={st:'stopped',x:null},speed=1;
 function pubIdle(){set('binary_sensor/Treadmill Usage',false);set('text_sensor/UI Control State','stopped|'+(str('select/Workout Program')==='None'?'manual':'auto'));}
 function start(){if(S.st!=='stopped')return;const cfg=cfgNow();if(cfg.program==='None'&&num('number/Set Speed')<0.6)set('number/Set Speed',3);
  const x=newSession(cfg,Date.now());x.owner={id:currentProfile().id,name:currentProfile().name};x.hr=S.hr??x.hr;const m=str('select/Map');if(m==='Custom route'&&ROUTE.points.length>1){x.route=true;x.routeName=ROUTE.name;}
- S={st:'running',x};set('binary_sensor/Treadmill Usage',true);set('text_sensor/UI Control State','running|'+(cfg.program==='None'?'manual':'auto'));set('text_sensor/Workout Recorder Status','recording');set('text_sensor/Training Status','Running');}
+ S={st:'running',x};set('sensor/Route KM Offset',0);set('sensor/Phase Start',0);set('sensor/Treadmill Distance',0);set('sensor/Treadmill Time',0);set('binary_sensor/Treadmill Usage',true);set('text_sensor/UI Control State','running|'+(cfg.program==='None'?'manual':'auto'));set('text_sensor/Workout Recorder Status','recording');set('text_sensor/Training Status','Running');}
 function stop(){if(S.st==='stopped')return;const x=S.x;S={st:'stopped',x:null,hr:x.hr};if(x.t>=num('number/Min Workout To Save')*60){const id=finalize(x),s=W.get(id).summary;
   for(const [k,v] of [['Last Time',s.duration_sec],['Last Distance',s.distance_km],['Last Calories',s.calories],['Last Avg Speed',s.avg_speed_kmh],['Last Avg HR',s.avg_heart_rate??0],['Last Max HR',s.max_heart_rate??0]])set('sensor/'+k,v);}
  for(const k of ['Treadmill Speed','Treadmill Speed Motor','Treadmill Speed Feedback'])set('sensor/'+k,0);set('text_sensor/Status',x.done?(x.cfg.program==='Fartlek'?'Fartlek: done':'Program: Done'):'');
  set('text_sensor/Workout Recorder Status','idle');set('text_sensor/Training Status','Idle');pubIdle();}
 // Synthetic belt calibration, independent of workout history and all hardware.
+const GM='text_sensor/FC33 Mechanics State',GM_CMD='text/FC33 Mechanics Command',gmPrefix='M1|';
+for(const [id,value] of [[GM,gmPrefix+'0|0|0|0'],[GM_CMD,'']]){const [domain,name]=id.split('/');E.set(id,{id,domain,name,value,state:value});}
 const CAL='text_sensor/Belt Calibration Status';E.set(CAL,{id:CAL,domain:'text_sensor',name:'Belt Calibration Status',value:'idle',state:'idle'});
 let calAt=null;
 function startCalibration(){if(S.st!=='stopped'||calAt!==null)return;calAt=Date.now();set('text_sensor/UI Control State','running|manual');set(CAL,'front|30');}
@@ -116,7 +127,7 @@ function tickCalibration(now){if(calAt===null)return;const t=Math.floor((now-cal
 function tick(){const now=Date.now();tickCalibration(now);if(S.st==='running'){const x=S.x,man={spd:num('number/Set Speed'),inc:num('number/Set Incline'),route:x.route?ROUTE.points:null};
   for(let i=0;i<speed&&S.st==='running';i++){step(x,x.cfg,man);if(x.done)break;}
   set('sensor/Treadmill Time',x.t);set('sensor/Treadmill Speed',x.spd);set('sensor/Treadmill Speed Motor',x.spd);set('sensor/Treadmill Speed Feedback',x.spd);set('sensor/Treadmill Incline',x.inc);set('sensor/Treadmill Incline Position',x.inc);
-  set('sensor/Treadmill Distance',x.dist);set('sensor/Calories Burned',x.cal);set('sensor/Heart Rate',Math.round(x.hr));set('text_sensor/Status',x.status);
+  set('sensor/Route KM Offset',x.routeOff??0);set('sensor/Phase Start',x.phaseStart??0);set('sensor/Treadmill Distance',x.dist);set('sensor/Calories Burned',x.cal);set('sensor/Heart Rate',Math.round(x.hr));set('text_sensor/Status',x.status);
   x.zs.slice(1).forEach((v,i)=>set('sensor/Zone'+(i+1),v));const hrs=x.rows.map(q=>q[2]);set('sensor/Average Heart Rate',Math.round(hrs.reduce((a,b)=>a+b,0)/hrs.length));set('sensor/Max Heart Rate',Math.max(...hrs));
   if(x.done)stop();}
  else if(S.st==='paused'){S.x.hr+=(88-S.x.hr)*0.03+(rnd()-0.5)*0.6;set('sensor/Heart Rate',Math.round(S.x.hr));}
@@ -133,11 +144,11 @@ let ROUTE={name:'',points:[]};
 let jobN=0;const JOBS=new Map();
 // Demo profiles are browser-local; never contact or mutate a real device.
 let profiles=LS.get('profiles',null),profileRevision=1;
-const demoProfile=(id,name,gender)=>({id,name,gender,age:35,weight:gender==='Female'?62:78,hr_max_mode:'Formula',hr_max_manual:185,resting_heart_rate:60,hr_zone_method:'Karvonen'});
+const demoProfile=(id,name,gender)=>({id,name,gender,hr_monitor_mac:'',birth_date:'1991-03-10',age:35,weight:gender==='Female'?62:78,hr_max_mode:'Formula',hr_max_manual:185,resting_heart_rate:60,hr_zone_method:'Karvonen'});
 if(!profiles?.items?.length)profiles={version:1,active:'p1',items:[demoProfile('p1','Алексей','Male'),demoProfile('p2','Мария','Female'),demoProfile('p3','Ирина','Female'),demoProfile('p4','Сергей','Male')]};
 const currentProfile=()=>profiles.items.find(x=>x.id===profiles.active);
-const profileStatus=()=>({...profiles,generation:1,revision:profileRevision,applied_revision:profileRevision,pending:false,locked:S.st!=='stopped',error:''});
-function applyProfile(){const a=currentProfile();for(const [id,v] of [['number/Age',a.age],['number/Weight',a.weight],['select/Gender',a.gender],['select/HR Max Mode',a.hr_max_mode],['number/HR Max Manual',a.hr_max_manual],['number/Resting Heart Rate',a.resting_heart_rate],['select/HR Zone Method',a.hr_zone_method]])set(id,v);pubZones();}
+const profileStatus=()=>({...profiles,local_date:new Date().toISOString().slice(0,10),generation:1,revision:profileRevision,applied_revision:profileRevision,pending:false,locked:S.st!=='stopped',error:''});
+function applyProfile(){const a=currentProfile();set('text_sensor/BT Model',a.hr_monitor_mac==='A0:9E:1A:11:22:33'?'Polar H10':a.hr_monitor_mac==='D4:36:39:44:55:66'?'HRM-Dual':str('text/HR Monitor MAC')||'Polar H10');for(const [id,v] of [['number/Age',a.age],['number/Weight',a.weight],['select/Gender',a.gender],['select/HR Max Mode',a.hr_max_mode],['number/HR Max Manual',a.hr_max_manual],['number/Resting Heart Rate',a.resting_heart_rate],['select/HR Zone Method',a.hr_zone_method]])set(id,v);pubZones();}
 applyProfile();
 // Retain the published demo's original synthetic owner assignment for older fixtures.
 // Preview fixtures with explicit owners (including null) must remain untouched.
@@ -177,11 +188,13 @@ async function handle(method,u,body,headers={}){const p=decodeURIComponent(u.pat
   return owner===profiles.active&&S.st==='stopped'?J(demoAwards(owner)):J({error:'busy_or_owner_changed'},409);
  }
  if(p==='/api/profiles'){
+  profiles.items=profiles.items.map(x=>({hr_monitor_mac:'',...x}));
   if(method==='GET')return J(profileStatus());
   let d;try{d=JSON.parse(body);}catch{return J({error:'bad_json'},400);}
   if(S.st!=='stopped')return J({error:'busy'},409);
   if(d.generation!==1||d.revision!==profileRevision)return J({error:'conflict'},409);
   if(d.version!==1||!Array.isArray(d.items)||!d.items.length||d.items.length>8||!d.items.some(x=>x.id===d.active)||new Set(d.items.map(x=>x.id)).size!==d.items.length)return J({error:'invalid_profiles'},400);
+  const mockToday=profileStatus().local_date;for(const x of d.items){if(!mockToday&&x.birth_date){const old=profiles.items.find(q=>q.id===x.id&&q.birth_date===x.birth_date);if(!old)return J({error:'time_not_synced'},409);x.age=old.age;continue;}if(/^\d{4}-\d{2}-\d{2}$/.test(x.birth_date)&&x.birth_date<=mockToday){const y=Number(mockToday.slice(0,4))-Number(x.birth_date.slice(0,4))-(mockToday.slice(5)<x.birth_date.slice(5)?1:0);if(y>=16&&y<=100)x.age=y;}}
   switchLibraries();profiles={version:1,active:d.active,items:d.items};LS.set('profiles',profiles);++profileRevision;
   PROG.clear();for(const [k,v] of programStores.get(profiles.active)||[])PROG.set(k,v);
   ROUTES.clear();for(const [k,v] of routeStores.get(profiles.active)||[])ROUTES.set(k,v);
@@ -226,6 +239,9 @@ async function handle(method,u,body,headers={}){const p=decodeURIComponent(u.pat
 function act(e,a,q){const id=e.id;
  if(e.domain==='number'&&a==='set'){let v=+q.get('value');const lo=+e.min_value,hi=+e.max_value,s=+e.step||1;if(!Number.isFinite(v))return;v=Math.min(hi,Math.max(lo,Math.round((v-lo)/s)*s+lo));set(id,+v.toFixed(DEC.get(id)));}
  else if(e.domain==='select'&&a==='set'){const o=q.get('option');if((e.option||[]).includes(o))set(id,o);if(id==='select/Workout Program'&&S.st==='stopped')pubIdle();}
+ else if(id===GM_CMD&&a==='set'){
+  const fields=(q.get('value')||'').split(' ');
+  if(S.st==='stopped'&&fields.length===9&&fields[0]==='g'&&fields.slice(1,5).every(n=>/^[1-9]\d{0,3}$/.test(n))&&str(GM)===gmPrefix+fields.slice(5).join('|'))set(GM,gmPrefix+fields.slice(1,5).join('|'));}
  else if(e.domain==='text'&&a==='set')set(id,q.get('value')??'');
  else if(e.domain==='switch')set(id,a==='turn_on'||(a==='toggle'&&!e.value));
  else if(e.domain==='button'&&a==='press'){const n=e.name;

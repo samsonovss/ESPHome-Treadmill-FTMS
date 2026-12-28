@@ -147,7 +147,8 @@ interval:
                 float new_target_kph = base_kph;
 
                 // --- Шаг 2: адаптивная коррекция ---
-                if (id(bt_speed_correction_state)) {
+                if (id(bt_speed_correction_state) && std::isfinite(actual_kph) &&
+                    fc33_calibration::Mechanics::unpack(id(fc33_geometry)).valid()) {
                   float float_kph = id(target_speed_goal_float);
                   if (float_kph <= 0.0f) {
                     float_kph = base_kph;

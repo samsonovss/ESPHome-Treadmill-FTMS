@@ -48,24 +48,64 @@
   for(const s of sections){const b=document.createElement('button');b.dataset.page=s;b.className='nav-item';const label=document.createElement('span');label.className='nav-label';b.append(icon(s),label);b.addEventListener('click',()=>{go(s,false);if(drawer){closeDrawer(false);$('content').focus();}});$('nav').append(b);}
   const languageMenu=mountLanguageMenu($('language-toggle'),LOCALES,lang=>{prefs.lang=lang;save();render();tickClock();});
   // Training page: real data via ConceptLive; Settings are slotted into it.
-  {const host=document.createElement('div');host.className='concept-host';$('main').append(host);ConceptPage.mount(host,ConceptLive.api({controls,t}));const tools=document.querySelector('.header-tools');tools.slot='header-tools';host.append(tools);const set=$('settings');set.slot='settings';host.append(set);}
-  // Reconnecting SSE: a stream can end up CLOSED after sleep/network change/ESP reboot, or go silent without an error.
-  // ESPHome re-sends a full state dump on every new connection.
-  const touch=()=>{lastEvent=Date.now();health='online';};
-  function onState(e){try{const data=typeof e.data==='string'?JSON.parse(e.data):e.data;if(typeof data.id!=='string')return;touch();controls.ingest({...data,_seen:Date.now()});if(/^text[-/]time[_ ]zone$/i.test(data.id))boardTz();}catch{/* Ignore malformed events without inventing data. */}}
-  let events=null,retryTimer=0,retryDelay=2000;
-  const reconnect=()=>{if(retryTimer)return;retryTimer=setTimeout(()=>{retryTimer=0;connect();},retryDelay);retryDelay=Math.min(retryDelay*2,30000);};
-  const connect=()=>{events?.close();events=new EventSource('/events');
-   events.addEventListener('open',()=>{retryDelay=2000;controls.reconnected();touch();controls.activity();renderHealth();});
-   events.addEventListener('ping',()=>{retryDelay=2000;touch();controls.activity();renderHealth();});
-   events.addEventListener('state',onState);
-   events.addEventListener('error',()=>{health='offline';controls.disconnect();renderHealth();if(events.readyState===EventSource.CLOSED)reconnect();});};
+  {const host=document.createElement('div');host.className='concept-host';$('main').append(host);ConceptPage.mount(host,ConceptLive.api({controls,t,connecting:()=>health==='connecting'}));const tools=document.querySelector('.header-tools');tools.slot='header-tools';host.append(tools);const set=$('settings');set.slot='settings';host.append(set);}
+  // One owner for retries: WebKit may stay CONNECTING without another error.
+  // A new stream must supply its own UI Control State before commands are allowed.
+  let events=null,retryTimer=0,retryDelay=2000,startedAt=0,suspended=false;
+  const stale=()=>Date.now()-lastEvent>=TreadmillControls.STALE_MS||
+    (!controls.board&&Date.now()-startedAt>=TreadmillControls.STALE_MS);
+  function dropStream(reason){
+   const old=events;events=null;old?.close();health=reason;controls.disconnect();renderHealth();
+  }
+  function retry(reason){
+   if(suspended||retryTimer)return;
+   retryTimer=setTimeout(()=>{retryTimer=0;connect();},retryDelay);
+   retryDelay=Math.min(retryDelay*2,30000);dropStream(reason);
+  }
+  function connect(){
+   if(suspended||events)return;
+   startedAt=lastEvent=Date.now();
+   let stream;
+   try{stream=events=new EventSource('/events');}catch{retry('offline');return;}
+   const listen=(type,fn)=>stream.addEventListener(type,e=>{
+    if(events!==stream||suspended)return;
+    if(stale()){retry('stale');return;}
+    fn(e);
+   });
+   listen('open',()=>{controls.reconnected();controls.activity();});
+   listen('ping',()=>{lastEvent=Date.now();controls.activity();});
+   listen('state',e=>{
+    let data;try{data=typeof e.data==='string'?JSON.parse(e.data):e.data;}catch{return;}
+    if(typeof data?.id!=='string')return;
+    lastEvent=Date.now();controls.ingest({...data,_seen:lastEvent});
+    if(/^text_sensor[-/]ypoo[_ ]status$/i.test(data.id)||data.name==='YPOO Status'){
+     const v=String(data.value??data.state??'');let bar=$('ypoo-alert');
+     if(['KEY','ERROR','SYNC ERROR','WAIT'].includes(v)){
+      if(!bar){bar=document.createElement('div');bar.id='ypoo-alert';bar.setAttribute('role','alert');bar.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);background:#8c2636;color:white;font:600 16px system-ui;z-index:2147483647;padding:8px 16px;border-radius:0 0 12px 12px;max-width:90vw;pointer-events:none';document.body.append(bar);}
+      bar.textContent='YPOO · '+t('settings.ypoo.state_'+v.toLowerCase().replaceAll(' ','_'));
+     }else bar?.remove();
+    }
+    if(controls.fresh()){
+     retryDelay=2000;
+     if(health!=='online'){health='online';renderHealth();}
+    }else if(health==='online'){retry('offline');return;}
+    if(/^text[-/]time[_ ]zone$/i.test(data.id))boardTz();
+   });
+   listen('error',()=>retry('offline'));
+  }
+  function resumeStream(){
+   if(suspended||document.hidden)return;
+   if(events&&!stale()&&events.readyState!==EventSource.CLOSED)return;
+   clearTimeout(retryTimer);retryTimer=0;retryDelay=2000;
+   if(events)dropStream('stale');connect();
+  }
   connect();
-  setInterval(()=>{if(lastEvent&&Date.now()-lastEvent>TreadmillControls.STALE_MS&&health==='online'){health='stale';controls.disconnect();renderHealth();events.close();reconnect();}},1000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!lastEvent||Date.now()-lastEvent>TreadmillControls.STALE_MS)){clearTimeout(retryTimer);retryTimer=0;retryDelay=2000;connect();}});
-  addEventListener('online',()=>{clearTimeout(retryTimer);retryTimer=0;retryDelay=2000;connect();});
+  setInterval(()=>{if(events&&stale())retry('stale');},1000);
+  document.addEventListener('visibilitychange',resumeStream);
+  addEventListener('online',resumeStream);
   setInterval(()=>controls.tick(),1000);
-  addEventListener('pagehide',()=>events?.close());
+  addEventListener('pagehide',()=>{suspended=true;clearTimeout(retryTimer);retryTimer=0;dropStream('offline');});
+  addEventListener('pageshow',()=>{suspended=false;resumeStream();});
   // Time zone: stored on the board (text "Time Zone" = "IANA|std|dst|start|end", see 00-core.yaml) so the display
   // clock and workout records use it too. The browser derives the POSIX offsets and DST rules from its own zone data.
   // Old firmware without the entity: browser-only, '' = this browser's zone.

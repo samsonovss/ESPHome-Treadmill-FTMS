@@ -11,7 +11,7 @@ binary_sensor:
 # Speed Up Button — физическая кнопка на GPIO13, увеличивает скорость.
   - platform: gpio
     pin:
-      number: 13
+      number: "GPIO${pin_speed_up}"
       mode: INPUT_PULLUP
       inverted: true
     name: "Speed Up Button"
@@ -33,7 +33,7 @@ binary_sensor:
 # Speed Down Button — физическая кнопка на GPIO14, уменьшает скорость.
   - platform: gpio
     pin:
-      number: 14
+      number: "GPIO${pin_speed_down}"
       mode: INPUT_PULLUP
       inverted: true
     name: "Speed Down Button"
@@ -55,7 +55,7 @@ binary_sensor:
 # Incline Up Button — физическая кнопка на GPIO9, увеличивает наклон.
   - platform: gpio
     pin:
-      number: 9
+      number: "GPIO${pin_incline_up}"
       mode: INPUT_PULLUP
       inverted: true
     name: "Incline Up Button"
@@ -77,7 +77,7 @@ binary_sensor:
 # Incline Down Button — физическая кнопка на GPIO10, уменьшает наклон.
   - platform: gpio
     pin:
-      number: 10
+      number: "GPIO${pin_incline_down}"
       mode: INPUT_PULLUP
       inverted: true
     name: "Incline Down Button"
@@ -98,6 +98,16 @@ binary_sensor:
 
 # Текстовые сенсоры
 text_sensor:
+  - platform: template
+    name: "FC33 Mechanics State"
+    id: fc33_mechanics_state
+    update_interval: 500ms
+    lambda: |-
+      const auto geo = fc33_calibration::Mechanics::unpack(id(fc33_geometry));
+      char state[32];
+      snprintf(state, sizeof(state), "M1|%u|%u|%u|%u", geo.driven, geo.slots, geo.motor, geo.roller);
+      if (id(fc33_mechanics_state).state == state) return {};
+      return std::string(state);
 
   # Web UI diagnostic snapshot: read-only firmware flags, NOT motor movement proof.
   # Published only when the value changes (no per-second spam in HA/logs).

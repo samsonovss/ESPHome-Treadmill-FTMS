@@ -1,7 +1,7 @@
 'use strict';
 // Catalogs are embedded before this module, so language changes work without network requests.
 function createUIStrings(catalogs) {
-  const own = (object, key) => object != null && Object.hasOwn(object, key);
+  const own = (object, key) => object != null && Object.prototype.hasOwnProperty.call(object, key);
   const hasLanguage = lang => own(catalogs, lang);
   const lookup = (lang, key) => {
     for (const code of [lang, 'en', 'ru']) {
@@ -28,13 +28,14 @@ function createUIStrings(catalogs) {
     if (!table.size) return identity;
     const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const labels = [...table.keys()].sort((a, b) => b.length - a.length).map(escape);
-    const pattern = new RegExp('(?<![А-Яа-яЁё])(' + labels.join('|') + ')(?![А-Яа-яЁё])', 'g');
+    // Safari on iOS 15 does not implement RegExp lookbehind. Preserve the left separator.
+    const pattern = new RegExp('(^|[^А-Яа-яЁё])(' + labels.join('|') + ')(?![А-Яа-яЁё])', 'g');
     const memo = new Map();
     const translate = value => {
       if (typeof value !== 'string') return value;
       if (memo.has(value)) return memo.get(value);
       if (memo.size > 4000) memo.clear();
-      const result = value.replace(pattern, label => table.get(label));
+      const result = value.replace(pattern, (_, left, label) => left + table.get(label));
       memo.set(value, result);
       return result;
     };

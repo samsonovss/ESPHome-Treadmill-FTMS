@@ -9,6 +9,9 @@ namespace treadmill_profiles {
 inline std::vector<Profile> items;
 inline std::string active,error;
 inline bool ready=false;
+// Written by the same main loop that applies the active profile; read by Nextion.
+inline bool applied_birth_date=false;
+inline std::string local_date;
 // Main-loop-only applied owner snapshot: recorder start must not depend on FS lock availability.
 inline char applied_owner_id[25]{},applied_owner_name[61]{};
 inline void snapshot_owner(const Profile &p){snprintf(applied_owner_id,sizeof applied_owner_id,"%s",p.id.c_str());snprintf(applied_owner_name,sizeof applied_owner_name,"%s",p.name.c_str());}
@@ -22,17 +25,18 @@ inline std::string queued_active;
 inline std::function<Profile()> capture;
 inline std::function<void(const Profile&)> apply;
 inline std::function<bool()> locked;
+inline std::function<void(int)> apply_age;
 inline std::string path(){return std::string(treadmill_storage::BASE_PATH)+"/profiles.json";}
 inline std::string library_owner(){return ready&&!pending_apply?active:std::string();}
 inline std::string library_default_owner(){for(const auto&p:items)if(p.id=="p1")return p.id;return items.empty()?std::string():items.front().id;}
 inline Profile *current(){for(auto &p:items)if(p.id==active)return &p;return nullptr;}
 inline std::string encode(const std::vector<Profile>&list,const std::string &selected){
- return esphome::json::build_json([&](JsonObject root){root["version"]=1;root["active"]=selected;JsonArray a=root["items"].to<JsonArray>();for(const auto&p:list){JsonObject o=a.add<JsonObject>();o["id"]=p.id;o["name"]=p.name;o["age"]=p.age;o["weight"]=p.weight;o["gender"]=p.gender;o["hr_max_mode"]=p.hr_max_mode;o["hr_max_manual"]=p.hr_max_manual;o["resting_heart_rate"]=p.resting_heart_rate;o["hr_zone_method"]=p.hr_zone_method;}});
+ return esphome::json::build_json([&](JsonObject root){root["version"]=1;root["active"]=selected;JsonArray a=root["items"].to<JsonArray>();for(const auto&p:list){JsonObject o=a.add<JsonObject>();o["id"]=p.id;o["name"]=p.name;o["age"]=p.age;o["weight"]=p.weight;o["gender"]=p.gender;o["hr_max_mode"]=p.hr_max_mode;o["hr_max_manual"]=p.hr_max_manual;o["resting_heart_rate"]=p.resting_heart_rate;o["hr_zone_method"]=p.hr_zone_method;o["hr_monitor_mac"]=p.hr_monitor_mac;if(!p.birth_date.empty())o["birth_date"]=p.birth_date;}});
 }
 inline std::string status(){
  auto body=encode(items,active);
  body.pop_back();
- return body+",\"generation\":"+std::to_string(generation)+",\"revision\":"+std::to_string(revision)+",\"applied_revision\":"+std::to_string(applied_revision)+",\"pending\":"+(pending_apply?"true":"false")+",\"locked\":"+((gate_locked||treadmill_recorder::busy())?"true":"false")+",\"error\":\""+error+"\"}";
+ return body+",\"local_date\":\""+local_date+"\",\"generation\":"+std::to_string(generation)+",\"revision\":"+std::to_string(revision)+",\"applied_revision\":"+std::to_string(applied_revision)+",\"pending\":"+(pending_apply?"true":"false")+",\"locked\":"+((gate_locked||treadmill_recorder::busy())?"true":"false")+",\"error\":\""+error+"\"}";
 }
 // FsLease required. Stored applied settings, not a live computed HR sensor.
 inline std::string context(){
@@ -48,10 +52,10 @@ inline bool decode(const std::string&body,std::vector<Profile>&list,std::string&
  return esphome::json::parse_json(body,[&](JsonObject root)->bool{
   if(root.size()!=3||!root["version"].is<int>()||root["version"].as<int>()!=1||!root["active"].is<const char*>()||!root["items"].is<JsonArray>())return false;
   selected=root["active"].as<std::string>();list.clear();JsonArray arr=root["items"];if(arr.size()>8)return false;
-  for(JsonVariant v:arr){if(!v.is<JsonObject>())return false;JsonObject o=v.as<JsonObject>();if(o.size()!=9)return false;
+  for(JsonVariant v:arr){if(!v.is<JsonObject>())return false;JsonObject o=v.as<JsonObject>();if(o.size()!=9u+o["hr_monitor_mac"].is<const char*>()+o["birth_date"].is<const char*>())return false;
    for(const char*k:{"id","name","gender","hr_max_mode","hr_zone_method"})if(!o[k].is<const char*>())return false;
    for(const char*k:{"age","weight","hr_max_manual","resting_heart_rate"})if(!o[k].is<int>())return false;
-   Profile p;p.id=o["id"].as<std::string>();p.name=o["name"].as<std::string>();p.gender=o["gender"].as<std::string>();p.hr_max_mode=o["hr_max_mode"].as<std::string>();p.hr_zone_method=o["hr_zone_method"].as<std::string>();p.age=o["age"].as<int>();p.weight=o["weight"].as<int>();p.hr_max_manual=o["hr_max_manual"].as<int>();p.resting_heart_rate=o["resting_heart_rate"].as<int>();list.push_back(p);
+   Profile p;p.id=o["id"].as<std::string>();p.name=o["name"].as<std::string>();p.gender=o["gender"].as<std::string>();p.hr_max_mode=o["hr_max_mode"].as<std::string>();p.hr_zone_method=o["hr_zone_method"].as<std::string>();p.age=o["age"].as<int>();p.weight=o["weight"].as<int>();p.hr_max_manual=o["hr_max_manual"].as<int>();p.resting_heart_rate=o["resting_heart_rate"].as<int>();if(o["hr_monitor_mac"].is<const char*>())p.hr_monitor_mac=o["hr_monitor_mac"].as<std::string>();if(o["birth_date"].is<const char*>())p.birth_date=o["birth_date"].as<std::string>();list.push_back(p);
   }return valid_store(list,selected);
  });
 }
@@ -63,23 +67,30 @@ inline bool save(const std::vector<Profile>&list,const std::string&selected){
 }
 // Main-loop only: capture initial restored values; never replace an unreadable existing file.
 // HA edits are coalesced: require 3 identical observations, then one atomic file replacement.
-inline void tick(){
+inline void tick(const std::string &today={}){
  if(!capture||!apply||!locked)return;
  treadmill_recorder::FsLease lease;if(!lease.owned)return;
- gate_locked=locked();
+ gate_locked=locked();local_date=calendar_date(today)?today:std::string();
  if(gate_locked||treadmill_recorder::busy()||!treadmill_recorder::initialized||!treadmill_storage::mounted)return;
  if(pending_apply){
+  for(auto &p:queued)refresh_age(p,local_date);
   if(!save(queued,queued_active)){error="write_failed";pending_apply=false;queued.clear();return;}
-  items=std::move(queued);active=queued_active;apply(*current());snapshot_owner(*current());++revision;applied_revision=revision;pending_apply=false;error.clear();return;
+  items=std::move(queued);active=queued_active;applied_birth_date=!current()->birth_date.empty();apply(*current());snapshot_owner(*current());++revision;applied_revision=revision;pending_apply=false;error.clear();return;
  }
  if(!ready){
   struct stat st{};if(stat(path().c_str(),&st)!=0){if(errno!=ENOENT){error="stat_failed";return;}Profile p=capture();p.id="p1";p.name="Пользователь";if(!valid(p))return;std::vector<Profile> seed{p};if(!save(seed,p.id)){error="write_failed";return;}items=seed;active=p.id;
   }else{
    if(st.st_size<1||st.st_size>8192){error="file_size";return;}FILE*f=fopen(path().c_str(),"rb");if(!f){error="read_failed";return;}std::string body(st.st_size,'\0');bool ok=fread(body.data(),1,body.size(),f)==body.size();if(fclose(f)!=0)ok=false;
-   if(!ok||!decode(body,items,active)){error="invalid_file";return;}apply(*current());
+   if(!ok||!decode(body,items,active)){error="invalid_file";return;}applied_birth_date=!current()->birth_date.empty();apply(*current());
   }snapshot_owner(*current());ready=true;error.clear();return;
  }
- Profile now=capture(),*p=current();if(!p)return;now.id=p->id;now.name=p->name;
+ Profile now=capture(),*p=current();if(!p)return;now.id=p->id;now.name=p->name;now.hr_monitor_mac=p->hr_monitor_mac;now.birth_date=p->birth_date;
+ if(!now.birth_date.empty()){
+  const int input_age=now.age;
+  now.age=p->age;
+  refresh_age(now,local_date);
+  if(now.age!=input_age&&apply_age)apply_age(now.age);
+ }
  static Profile pending;static unsigned stable=0;
  if(same_settings(now,*p)){stable=0;return;}if(!valid(now)){stable=0;return;}
  if(!same_settings(now,pending)){pending=now;stable=1;return;}if(++stable<3)return;
@@ -104,6 +115,20 @@ class Handler:public AsyncWebHandler {
   bool envelope=esphome::json::parse_json(body,[&](JsonObject root)->bool{if(!root["generation"].is<uint32_t>()||!root["revision"].is<uint32_t>())return false;expected=root["revision"].as<uint32_t>();expected_generation=root["generation"].as<uint32_t>();root.remove("generation");root.remove("revision");payload=esphome::json::build_json([&](JsonObject out){out.set(root);});return true;});
   if(!body_ok||!ct.has_value()||ct.value()!="application/json"||!envelope||!decode(payload,next,selected)){reply(r,400,"{\"error\":\"invalid_profiles\"}");return;}
   if(expected_generation!=generation||expected!=revision){reply(r,409,"{\"error\":\"revision_conflict\"}");return;}
+  // Legacy profiles without dates remain usable. Never trust a client age for a dated profile.
+  for(auto &p:next){
+   if(p.birth_date.empty())continue;
+   const Profile *prior=nullptr;
+   for(const auto &old:items)if(old.id==p.id&&old.birth_date==p.birth_date){prior=&old;break;}
+   if(prior)p.age=prior->age;
+   if(local_date.empty()){
+    if(!prior){reply(r,409,"{\"error\":\"time_not_synced\"}");return;}
+    continue;
+   }
+   const int years=completed_years(p.birth_date,local_date);
+   if(supported_age(years))p.age=years;
+   else if(!prior){reply(r,400,"{\"error\":\"invalid_birth_date\"}");return;}
+  }
   // Queue under FsLease; only the main loop persists and touches component state.
   queued=std::move(next);queued_active=selected;pending_apply=true;error.clear();
   reply(r,202,"{\"generation\":"+std::to_string(generation)+",\"pending\":true,\"target_revision\":"+std::to_string(revision+1)+"}");

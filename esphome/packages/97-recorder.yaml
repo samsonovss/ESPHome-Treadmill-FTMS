@@ -151,11 +151,16 @@ interval:
               p.hr_zone_method = id(hr_zone_method).current_option();
               return p;
             };
+            treadmill_profiles::apply_age = [](int age) {
+              if (id(age_number).state != age) id(age_number).make_call().set_value(age).perform();
+            };
             treadmill_profiles::locked = []() {
               return id(treadmill_running) || id(motor_running) || id(pause_active) || id(calibration_active) ||
                   id(free_running_active) || treadmill_motor::returning || treadmill_motor::cal_active || treadmill_motor::svc_busy;
             };
             treadmill_profiles::apply = [](const Profile &p) {
+              id(profile_hr_monitor_mac) = p.hr_monitor_mac;
+              id(apply_profile_hr_target).execute();
               const bool other_route_owner = treadmill_routes::active_owner != p.id;
               treadmill_routes::profile_changed(p.id);
               if (other_route_owner && id(map_select).current_option() == treadmill_routes::CUSTOM_NAME)
@@ -176,4 +181,5 @@ interval:
               id(update_heart_rate_zones).execute();
             };
           }
-          treadmill_profiles::tick();
+          auto today = id(sntp_time).now();
+          treadmill_profiles::tick(today.is_valid() ? today.strftime("%Y-%m-%d") : std::string());

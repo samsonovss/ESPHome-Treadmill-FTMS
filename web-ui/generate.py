@@ -106,7 +106,7 @@ class DashboardHandler : public AsyncWebHandler {
     if (!stub) response->addHeader("Content-Encoding", "gzip");
     response->addHeader("Cache-Control", stub ? "no-store" : "public, max-age=31536000, immutable");
     response->addHeader("X-Content-Type-Options", "nosniff");
-    response->addHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline' https://unpkg.com; style-src 'unsafe-inline' https://unpkg.com; img-src https://tile.openstreetmap.org https://unpkg.com https://cdn.zwift.com data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://brouter.de https://nominatim.openstreetmap.org https://api.open-meteo.com https://raw.githubusercontent.com https://api.github.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    response->addHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline' https://unpkg.com; style-src 'unsafe-inline' https://unpkg.com; img-src 'self' https://tile.openstreetmap.org https://unpkg.com https://cdn.zwift.com data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://brouter.de https://nominatim.openstreetmap.org https://api.open-meteo.com https://raw.githubusercontent.com https://api.github.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     request->send(response);
   }
 };
