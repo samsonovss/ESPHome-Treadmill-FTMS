@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="186" height="56" viewBox="0 -4 186 56" role="img" aria-label="Install via USB">
+  <title>Install via USB</title>
+  <rect width="186" height="48" rx="10" fill="#145FC0"/>
+  <g fill="white" transform="translate(17 13) scale(.91)"><path d="M8 5V1m8 4V1M5 6h14v5a7 7 0 0 1-14 0ZM12 18v5" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="107.5" y="30" font-family="Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="white">Install via USB</text>
+</svg>

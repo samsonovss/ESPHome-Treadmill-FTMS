@@ -2,15 +2,34 @@
 
 [Русская версия](INSTALL.ru.md) · [Back to README](../README.md)
 
+## Wiring
+
+The project targets compatible PSA(xx) motor controllers. A UART connector alone does not establish compatibility. Check signal levels, baud rate, commands, feedback and safe limits first. For other boards see the [UART guide](guides/UART_PARSING.md).
+
+> [!WARNING]
+> Unplug the treadmill before wiring. Keep an independent hardware emergency stop. Use a step-down power converter and a bidirectional logic-level converter. **Never apply 5 V or 12 V to ESP32-S3 GPIO pins.** Do not connect a computer over USB to a non-isolated motor controller.
+
+[![ESP32-S3 wiring diagram](images/connection.png)](images/connection.png)
+
+[Standard pin assignments](../esphome/packages/01-board-standard.yaml), from the ESP32-S3 side:
+
+| Connection | ESP32-S3 GPIO | Device pins |
+|---|---|---|
+| Motor controller | TX 17 / RX 18 | RX / TX |
+| Nextion (optional) | RX 1 / TX 2 | TX / RX |
+| I²C | SDA 12 / SCL 11 | SDA / SCL |
+
 ## 1. First install: USB only
 
 You need an ESP32-S3 with 16 MB flash and 8 MB octal PSRAM (`N16R8`). The firmware uses its own flash layout: 16 MB with a separate partition for the workout archive. A board running an older build or another firmware **cannot be converted over Wi-Fi**: the first flash must be done over USB. All later updates come over Wi-Fi.
 
 **Ready-made firmware (recommended).** No ESPHome install needed.
 
-1. Connect the ESP32-S3 to the computer with a USB data cable (the native USB port).
-2. Open the **[install page](https://samsonovss.github.io/ESPHome-Treadmill-FTMS/install/)** in Chrome or Edge and press *Connect and install*. Agree to erase the board if it ran other firmware.
-3. No browser support? Download `treadmill-fw-<version>.factory.bin` from the [latest release](https://github.com/samsonovss/ESPHome-Treadmill-FTMS/releases) and flash it with [ESPHome Web](https://web.esphome.io) or `esptool.py write_flash 0x0 treadmill-fw-<version>.factory.bin`.
+1. Disconnect the ESP32-S3 from the motor controller. Use a USB data cable to connect the board’s native USB port to your computer.
+2. Open the [installer](https://samsonovss.github.io/ESPHome-Treadmill-FTMS/install/) in Chrome or Edge. Choose **Install Nextion** (`nextion`) for a Nextion display or **Install without display** (`headless`). Both variants include the web interface and Bluetooth FTMS. [Display selection for source builds](BUILD.md#display-selection).
+3. Select the board’s serial port and confirm the installation. **Erasing flash deletes saved workouts and settings.** Back up any data you want to keep first.
+
+For a manual installation, download the `.factory.bin` file for your variant from [Releases](https://github.com/samsonovss/ESPHome-Treadmill-FTMS/releases). Flash it with [ESPHome Web](https://web.esphome.io) or use `esptool.py` at offset `0x0`. Do not use `.ota.bin` for a first install.
 
 If no port appears, hold **BOOT**, press **RESET**, release **BOOT** and try again.
 
