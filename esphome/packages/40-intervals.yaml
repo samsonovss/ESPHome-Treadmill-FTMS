@@ -113,6 +113,22 @@ interval:
 # ============================
   - interval: 200ms
     then:
+      - lambda: |-
+          // Stock console captures: alternating SETSPD / SETINC frames ~200 ms apart.
+          // This is UART pacing, not a belt-stop estimate. Never buffer a late zero across a restart.
+          if (!id(stop_tx)) return;
+          if (id(motor_running) || id(pause_active) || id(overheat_lockout) || treadmill_console::blocked() ||
+              treadmill_motor::listen || treadmill_motor::cal_active || treadmill_motor::svc_busy) {
+            id(stop_tx) = 0;
+            treadmill_motor::returning = false;
+            return;
+          }
+          const uint32_t now = millis();
+          if (now - id(stop_tx_at) < 200U || id(uart_send).is_running()) return;
+          const bool speed = id(stop_tx) == 2 || id(stop_tx) == 4;
+          id(uart_send)->execute(speed ? treadmill_motor::speed_cmd(0) : treadmill_motor::incline_cmd(0));
+          id(stop_tx_at) = now;
+          id(stop_tx) = id(stop_tx) == 4 ? 0 : (speed ? 3 : 2);
       - if:
           condition:
             lambda: 'return id(motor_running) && id(target_speed_goal) > 0;'
@@ -217,6 +233,7 @@ interval:
           // Если двигатель работает, отправляем текущую цель наклона
           static bool was_running = false;
           if (id(motor_running)) {
+            id(stop_tx) = 0;
             was_running = true; treadmill_motor::returning = false;
             // Motor-format test (Settings → Incline): the raw command replaces the regular one for 15 s.
             if (treadmill_motor::raw_active(millis())) id(uart_send)->execute(treadmill_motor::raw_cmd);
@@ -229,7 +246,9 @@ interval:
           else {
             static uint32_t since = 0, moved = 0; static int last = -999;
             uint32_t now = millis();
-            if (was_running) { was_running = false; treadmill_motor::returning = true; since = moved = now; last = -999; }
+            // A short run can end before this interval ever saw motor_running.
+            if (id(stop_tx) == 1 || id(stop_tx) == 4) { was_running = false; return; }
+            if (was_running || (id(stop_tx) && !treadmill_motor::returning)) { was_running = false; treadmill_motor::returning = true; since = moved = now; last = -999; }
             if (treadmill_motor::returning) {
               bool zt = treadmill_motor::use_zt(now);
               int p = zt ? treadmill_motor::cur_tenths : id(treadmill_incline_feedback);
@@ -238,10 +257,11 @@ interval:
               bool stalled = now - since > 3000 && now - moved > 4000;
               if (arrived || stalled || now - since > 30000) {
                 treadmill_motor::returning = false;
+                id(stop_tx) = id(stop_tx) == 2 ? 4 : 0;  // leave speed zero as the last frame
                 if (stalled && p >= 0 && p <= 20) treadmill_motor::park_tenths = p;   // learn where this board parks
                 ESP_LOGI("treadmill", "Incline back at 0: pos %d (%s), park %d, %s", p, zt ? "ZT" : "echo", treadmill_motor::park_tenths,
                          arrived ? "arrived" : stalled ? "stopped moving" : "timeout");
-              } else {
+              } else if (!id(stop_tx)) {
                 snprintf(incline_buffer, sizeof(incline_buffer), "%s", treadmill_motor::incline_cmd(0).c_str());
                 id(uart_send)->execute(incline_buffer);
                 ESP_LOGD("treadmill", "Incline sent (reset to 0): %s, pos %d", incline_buffer, p);

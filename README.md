@@ -71,7 +71,19 @@ Details: [installation guide](docs/INSTALL.md) · [building from source](docs/BU
 
 ## Web Interface
 
-### 1.0.0-beta.18 · [Changes](CHANGELOG.md)
+### 1.0.0-beta.19 · [Changes](CHANGELOG.md)
+
+**3D routes (beta).** Start a GPS route, open the full-screen map and tap **3D**. Switch back to **2D** at the same point without pausing. The route and terrain follow real map and elevation data. The browser builds the scenery around them: road surfaces, trees, water, buildings and rocky slopes. This is a stylized view, not a street-level photograph. The runner follows the speed reported to Nextion and FTMS, with or without a belt sensor. Follow from behind, switch to first person or look down from above.
+
+Use the right panel to change detail, daylight, sunset or evening lighting, shadows and camera motion. Ultra offers individual effects; try **Lite** on slower devices. The larger map buttons stack on narrow screens. 3D requires WebGL and internet access: the browser requests nearby map features from OpenStreetMap via Overpass and elevation tiles from AWS. If 3D cannot load, the map returns to 2D. Visual slopes do not control the motor or change the workout.
+
+**Controls:** set render resolution, anti-aliasing and texture quality in the Graphics panel. Normal STOP requests belt braking before lowering the incline. The PSA15H-0200 command multiplier is available again; see the [changelog](CHANGELOG.md) for NS3 limits.
+
+![Runner on a green mountain trail in the 3D route view](docs/images/releases/beta.19/green-trail.png)
+
+**First installation:** fixed unavailable profiles and endless loading in History and Progress on a blank device. The firmware initializes the workout archive only after verifying that the entire partition is erased. A storage error is shown instead of erasing existing data.
+
+#### Workouts and hardware
 
 The workout controls, history and charts adapt to desktop, tablet and phone screens. Use the full-screen map to edit a route or follow it during a run. In a web profile, enter a date of birth for automatic age calculation and choose a BLE heart-rate monitor. Several profiles can share one monitor.
 

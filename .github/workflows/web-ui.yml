@@ -41,6 +41,7 @@ jobs:
           python3 web-ui/generate.py
           mkdir -p _site
           cp web-ui/generated/demo.html _site/index.html
+          cp web-ui/generated/scenic-v120-*.js _site/
       # Serve factory images from Pages because GitHub release downloads have no CORS headers.
       - name: Build the install page
         env:

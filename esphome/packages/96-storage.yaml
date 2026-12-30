@@ -1,4 +1,4 @@
-# Foundation only. No archive collection and no automatic formatting.
+# First boot initialises verified erased flash only. Never repair on a mount error.
 # 09.10: capacity sensors read the recorder's cached numbers — esp_littlefs_info walks the whole
 # 7 MB partition (~250 ms in the main loop, every 30 s ×3) and caused the periodic Loop Time spikes.
 sensor:
@@ -61,7 +61,7 @@ button:
     disabled_by_default: true
     on_press:
       - lambda: |-
-          // Deliberate first-use operation, never a format/recovery button.
+          // Manual fallback only. Reboot after success to restart the archive worker.
           // Firmware flags are not a substitute for a physical STOP check.
           const bool stopped = !id(motor_running) && !id(treadmill_running) &&
               !id(pause_active) && !id(calibration_active) &&

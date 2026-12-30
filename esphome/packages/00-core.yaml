@@ -69,7 +69,7 @@ esphome:
   friendly_name: treadmill
   project:
     name: samsonovss.treadmill
-    version: "1.0.0-beta.18"
+    version: "1.0.0-beta.19"
   includes:
     - treadmill_dashboard.h
     - fc33_calibration_core.h
@@ -137,7 +137,12 @@ esphome:
     - priority: -100
       then:
         - lambda: 'treadmill_web::register_web_handler();'
-        - lambda: 'treadmill_storage::mount();'
+        # Complete blank-only provisioning before the recorder starts (priority -110).
+        - lambda: |-
+            const bool stopped = !id(motor_running) && !id(treadmill_running) &&
+                !id(pause_active) && !id(calibration_active) &&
+                id(target_speed_goal) == 0 && id(current_speed) == 0.0f;
+            treadmill_storage::mount(stopped);
         - lambda: |-
             if (esphome::esp32_ble::global_ble != nullptr) {
               esphome::esp32_ble::global_ble

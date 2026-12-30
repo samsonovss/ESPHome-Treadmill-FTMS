@@ -107,7 +107,13 @@ class Handler:public AsyncWebHandler {
   std::string body;bool body_ok=false;
   if(r->method()==HTTP_POST){std::lock_guard<std::mutex> guard(body_mutex_);if(request_==static_cast<httpd_req_t*>(*r)){body=std::move(body_);body_.clear();body_ok=valid_&&body.size()==r->contentLength();valid_=false;}}
 
-  treadmill_recorder::FsLease lease;if(!lease.owned){reply(r,409,"{\"error\":\"busy\"}");return;}if(!ready){reply(r,503,"{\"error\":\"profiles_not_ready\"}");return;}
+  treadmill_recorder::FsLease lease;if(!lease.owned){reply(r,409,"{\"error\":\"busy\"}");return;}if(!ready){
+   // io_busy is set until the worker has either opened the archive or failed.
+   const bool failed=!treadmill_recorder::busy()&&(!treadmill_recorder::initialized||!treadmill_storage::mounted);
+   if(failed||!error.empty())reply(r,503,"{\"error\":\"storage_unavailable\"}");
+   else reply(r,503,"{\"error\":\"profiles_not_ready\"}");
+   return;
+  }
   if(r->method()==HTTP_GET){reply(r,200,status());return;}
   if(pending_apply||gate_locked||treadmill_recorder::busy()){reply(r,409,"{\"error\":\"workout_active_or_service_busy\"}");return;}
   auto ct=r->get_header("Content-Type");std::vector<Profile> next;std::string selected;

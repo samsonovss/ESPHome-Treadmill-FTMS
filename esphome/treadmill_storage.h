@@ -1,5 +1,6 @@
 #pragma once
-// LittleFS foundation only: no recorder, history, editor, HTTP handler or autoformat.
+// LittleFS: never repair or erase a nonblank archive on a mount error.
+#include <atomic>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -22,7 +23,7 @@ inline constexpr const char *BASE_PATH = "/workouts";
 inline constexpr const char *PROBE_PATH = "/workouts/.persistence-v1";
 inline constexpr const char PROBE[] = "treadmill-littlefs-persistence-v1\n";
 inline constexpr size_t ARCHIVE_BYTES = 0x700000;
-inline bool mounted = false;
+inline std::atomic<bool> mounted{false};
 inline std::string status = "not_mounted";
 inline std::string self_test_status = "not_run";
 inline size_t total_bytes = 0, used_bytes = 0;
@@ -68,7 +69,37 @@ inline void persistence_self_test() {
   }
   if (verify_probe()) self_test_status = "created_verified_reboot_to_prove";
 }
-inline bool mount() {
+// Called synchronously before the recorder worker starts. No format on an
+// arbitrary mount error: prove the entire expected flash region erased first.
+inline bool create_if_erased(const esp_partition_t *partition) {
+  // Read raw flash, not a decoded filesystem view. Never initialise encrypted
+  // or relocated media, even if its contents appear empty to a decoder.
+  if (partition->encrypted || partition->address != 0x900000 || partition->size != ARCHIVE_BYTES) {
+    status = "init_refused_partition_layout"; return false;
+  }
+  uint8_t chunk[512]; // stay well below the ESPHome loop stack budget
+  static_assert(ARCHIVE_BYTES % sizeof(chunk) == 0);
+  for (size_t offset = 0; offset < ARCHIVE_BYTES; offset += sizeof(chunk)) {
+    if (esp_partition_read_raw(partition, offset, chunk, sizeof(chunk)) != ESP_OK) {
+      status = "init_refused_partition_read_failed"; return false;
+    }
+    for (uint8_t byte : chunk) {
+      if (byte != 0xff) { status = "init_refused_nonblank_recover_do_not_erase"; return false; }
+    }
+    if ((offset + sizeof(chunk)) % 65536 == 0) {
+      esphome::App.feed_wdt();
+      vTaskDelay(1);
+    }
+  }
+  esphome::App.feed_wdt();
+  // Use exactly the partition that was inspected, not another label lookup.
+  const esp_err_t result = esp_littlefs_format_partition(partition);
+  if (result != ESP_OK) {
+    status = "init_format_failed:" + std::string(esp_err_to_name(result)); return false;
+  }
+  return true;
+}
+inline bool mount(bool allow_blank_init = false) {
   if (mounted) return true;
   const esp_partition_t *partition = esp_partition_find_first(
       ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_LITTLEFS, PARTITION);
@@ -76,14 +107,24 @@ inline bool mount() {
   if (partition->size != ARCHIVE_BYTES) { status = "partition_size_mismatch"; return false; }
   esp_vfs_littlefs_conf_t config{};
   config.base_path = BASE_PATH;
-  config.partition_label = PARTITION;
+  config.partition = partition;
   config.format_if_mount_failed = false; // Never destroy data on a mount failure.
   config.dont_mount = false;
-  const esp_err_t result = esp_vfs_littlefs_register(&config);
+  esp_err_t result = esp_vfs_littlefs_register(&config);
+  if (result == ESP_FAIL && allow_blank_init) {
+    if (!create_if_erased(partition)) {
+      ESP_LOGW(TAG, "%s", status.c_str()); return false;
+    }
+    ESP_LOGI(TAG, "Empty archive initialized; mounting LittleFS");
+    result = esp_vfs_littlefs_register(&config); // one retry only, no recursion
+    if (result != ESP_OK) {
+      status = "init_remount_failed:" + std::string(esp_err_to_name(result));
+      ESP_LOGW(TAG, "%s", status.c_str()); return false;
+    }
+  }
   if (result != ESP_OK) {
-    status = "mount_failed_init_blank_only_or_recover:" + std::string(esp_err_to_name(result));
-    ESP_LOGW(TAG, "%s; no automatic format", status.c_str());
-    return false;
+    status = "mount_failed:" + std::string(esp_err_to_name(result));
+    ESP_LOGW(TAG, "%s; archive unchanged", status.c_str()); return false;
   }
   mounted = true;
   status = "mounted";
@@ -96,32 +137,10 @@ inline bool mount() {
   return true;
 }
 
-// Only the deliberate diagnostic button calls this. STOP guard is supplied from
-// real firmware globals. Full partition inspection, not a misleading sample.
-// Nonblank/corrupt/previously formatted partitions can NEVER be formatted here.
+// Diagnostic fallback. Same full scan, with the original physical STOP gate.
 inline bool initialize_blank(bool stopped) {
   if (!stopped) { status = "init_refused_not_stopped"; return false; }
   if (mounted) { status = "mounted_init_not_needed"; return false; }
-  if (mount()) return true; // Valid old filesystem always wins, without erase.
-  const esp_partition_t *partition = esp_partition_find_first(
-      ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_LITTLEFS, PARTITION);
-  if (!partition || partition->size != ARCHIVE_BYTES) return false;
-  uint8_t chunk[4096];
-  for (size_t offset = 0; offset < partition->size; offset += sizeof(chunk)) {
-    if (esp_partition_read(partition, offset, chunk, sizeof(chunk)) != ESP_OK) {
-      status = "init_refused_partition_read_failed"; return false;
-    }
-    for (uint8_t byte : chunk) {
-      if (byte != 0xff) { status = "init_refused_nonblank_recover_do_not_erase"; return false; }
-    }
-    esphome::App.feed_wdt();
-    if ((offset / sizeof(chunk)) % 16 == 0) vTaskDelay(1);
-  }
-  // Explicit operation, only after all 7 MiB have been verified erased.
-  const esp_err_t result = esp_littlefs_format(PARTITION);
-  if (result != ESP_OK) {
-    status = "init_format_failed:" + std::string(esp_err_to_name(result)); return false;
-  }
-  return mount();
+  return mount(true);
 }
 } // namespace treadmill_storage

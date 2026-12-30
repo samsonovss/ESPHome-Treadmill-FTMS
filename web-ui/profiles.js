@@ -21,7 +21,15 @@ const ProfilesUI={mount({root,controls,lang,onProfile=()=>{},openZones=()=>{},pe
  const selector=el('button');const selectorAvatar=el('span'),selectorName=el('span','…'),selectorArrow=el('span','▾');selectorAvatar.className='profile-avatar profile-avatar-small';selectorName.className='profile-selector-name';selectorArrow.setAttribute('aria-hidden','true');selector.append(selectorAvatar,selectorName,selectorArrow);selector.id='profile-select';selector.type='button';selector.setAttribute('aria-haspopup','menu');selector.setAttribute('aria-expanded','false');selector.setAttribute('aria-controls','profile-menu');selector.disabled=true;document.getElementById('clock-now').before(selector);
  const panel=el('section');panel.className='profiles-panel';const profileCard=root.querySelector('.ds-card[data-id="profile"]');const oldHead=profileCard.querySelector('.ds-head');oldHead.after(panel);oldHead.remove();const title=el('h4'),note=el('p'),list=el('div'),message=el('p');message.setAttribute('role','status');panel.append(title,note,list,message);
  const dialog=el('dialog');dialog.className='profile-editor';document.body.append(dialog);let target=0,targetGeneration=null,fetching=false,waitingSince=null,unavailable=false;
- const waitLimit=15000;let attempt=null;
+ const waitLimit=15000;let attempt=null,unreadySince=null;
+ // A failed filesystem is not a Wi-Fi error. Never turn a transient lease
+ // conflict during startup into a permanent profile or archive failure.
+ function profileIssue(key){
+  if((window.treadmillProfileIssue||'')===key)return;
+  window.treadmillProfileIssue=key;
+  if(!key&&!attempt&&!target)message.textContent='';
+  window.dispatchEvent(new Event('treadmill-profile-issue'));
+ }
  const checkingText=()=>L("profiles.checking_save");
  const unconfirmedText=()=>L("profiles.save_unconfirmed_request_was_not_replayed_close");
  function failAttempt(text){attempt.settled=true;attempt.result=text;attempt.transaction?.failed(text);target=0;waitingSince=null;message.textContent=text;}
@@ -45,20 +53,31 @@ const ProfilesUI={mount({root,controls,lang,onProfile=()=>{},openZones=()=>{},pe
  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu(true);});
  window.addEventListener('resize',fitMenu);window.addEventListener('scroll',fitMenu,true);
  let refreshBirth=null;
- function render(){refreshBirth?.();text(title,L("profiles.users"));text(note,L("profiles.one_active_profile_for_the_treadmill_history"));const d=api.data;onProfile(d?.items.find(p=>p.id===d.active)||null,!blocked(false),!!d&&!d.pending&&!d.error&&d.applied_revision===d.revision);const active=d?.items.find(p=>p.id===d.active);text(selectorName,active?.name||'…');avatar(selectorAvatar,active?.gender);const busy=blocked();disabled(selector,busy);if(busy)closeMenu();if(!d){disabled(add,true);if(unavailable)text(message,L("profiles.profiles_unavailable_reconnect"));return;}
+ function render(){refreshBirth?.();text(title,L("profiles.users"));text(note,L("profiles.one_active_profile_for_the_treadmill_history"));const d=api.data;onProfile(d?.items.find(p=>p.id===d.active)||null,!blocked(false),!!d&&!d.pending&&!d.error&&d.applied_revision===d.revision);const active=d?.items.find(p=>p.id===d.active);text(selectorName,active?.name||'…');avatar(selectorAvatar,active?.gender);const busy=blocked();disabled(selector,busy);if(busy)closeMenu();if(!d){disabled(add,true);if(window.treadmillProfileIssue)text(message,L(window.treadmillProfileIssue));else if(unavailable&&unreadySince===null)text(message,L("profiles.profiles_unavailable_reconnect"));return;}
  const nodes=[],menuNodes=[];for(const p of d.items){let entry=cards.get(p.id);if(!entry){const card=el('article'),portrait=el('span'),name=el('strong'),badge=el('span'),detail=el('p'),edit=el('button');badge.className='profile-active-badge';portrait.className='profile-avatar profile-avatar-card';card.className='profile-card';card.dataset.profileId=p.id;edit.type='button';const id=p.id;edit.onclick=()=>{const latest=api.data?.items.find(q=>q.id===id);if(latest)editor(latest);};card.append(portrait,name,badge,detail,edit);entry={card,portrait,name,badge,detail,edit};cards.set(p.id,entry);}avatar(entry.portrait,p.gender);text(entry.name,p.name);const selected=p.id===d.active;entry.card.classList.toggle('profile-active',selected);text(entry.badge,selected?L("profiles.active"):'');text(entry.detail,`${profileAgeLabel(p.age,lang())} · ${p.weight} ${L("profiles.kg")}`);text(entry.edit,L("profiles.edit"));disabled(entry.edit,busy);nodes.push(entry.card);
  let option=options.get(p.id);if(!option){option=el('button');option.type='button';option.setAttribute('role','menuitemradio');const portrait=el('span'),name=el('span');portrait.className='profile-avatar profile-avatar-small';name.className='profile-option-name';const check=el('span','✓');check.className='profile-option-check';check.setAttribute('aria-hidden','true');option.append(portrait,name,check);const id=p.id;option.onclick=()=>choose(id);options.set(p.id,option);}avatar(option.children[0],p.gender);text(option.children[1],p.name);const checked=String(p.id===d.active);if(option.getAttribute('aria-checked')!==checked)option.setAttribute('aria-checked',checked);disabled(option,busy);menuNodes.push(option);}
  for(const id of cards.keys())if(!d.items.some(p=>p.id===id))cards.delete(id);for(const id of options.keys())if(!d.items.some(p=>p.id===id))options.delete(id);
  text(addLabel,L("profiles.add"));const label=L("profiles.add_user");if(add.getAttribute('aria-label')!==label)add.setAttribute('aria-label',label);disabled(add,busy||d.items.length>=8);nodes.push(add);reconcile(list,nodes);reconcile(menu,menuNodes);fitMenu();
  if(attempt){message.textContent=attempt.settled?attempt.result:checkingText();}
+ else if(window.treadmillProfileIssue)message.textContent=L(window.treadmillProfileIssue);
  else if(unavailable)message.textContent=L("profiles.profiles_unavailable_application_unconfirmed_request_was_not");
  else if(target||d.pending){if(waitingSince===null)waitingSince=Date.now();message.textContent=Date.now()-waitingSince>=waitLimit?(d.locked?L("profiles.application_delayed_treadmill_busy_request_not_replayed"):L("profiles.treadmill_has_not_confirmed_application_request_not")):L("profiles.waiting_for_treadmill_application");}
  else {if(['ru','en',lang()].some(code=>message.textContent===UIStrings.text(code,'profiles.applied_on_treadmill')))text(message,L("profiles.applied_on_treadmill"));if(waitingSince!==null){if(d.error)message.textContent=unconfirmedText();else if(d.applied_revision>=d.revision)message.textContent=L("profiles.applied_on_treadmill");else message.textContent=L("profiles.application_unconfirmed_request_was_not_replayed");}waitingSince=null;}
  }
- async function refresh(){if(fetching||api.writing)return;fetching=true;const observing=attempt;try{const r=await api.request({cache:'no-store'});if(!r.ok)throw Error('profiles_unavailable');if(observing!==attempt)return;const d=api.data=r.data;unavailable=false;
+ async function refresh(){if(fetching||api.writing)return;fetching=true;const observing=attempt;try{const r=await api.request({cache:'no-store'});if(observing!==attempt)return;
+ if(!r.ok){
+  const reason=r.data?.error;
+  if(reason==='storage_unavailable')profileIssue('profiles.storage_unavailable');
+  else if(reason==='profiles_not_ready'||r.status===409){
+   unreadySince??=Date.now();
+   if(Date.now()-unreadySince>=waitLimit&&!api.data)profileIssue('profiles.profiles_unavailable_reconnect');
+  }else if(!api.data)profileIssue('profiles.profiles_unavailable_reconnect');
+  throw Error('profiles_unavailable');
+ }
+ const d=api.data=r.data;unavailable=false;unreadySince=null;profileIssue(d.error?'profiles.storage_unavailable':'');
  if(attempt&&confirmsProfileStore(d,attempt)){const transaction=attempt.transaction;attempt=null;target=0;waitingSince=null;transaction?.confirmed();message.textContent=L("profiles.applied_on_treadmill");}
  else if(attempt&&!attempt.settled){if(d.generation!==attempt.before.generation){failAttempt(L("profiles.treadmill_restarted_save_unconfirmed_request_was_not"));}else if(d.error){failAttempt(L("profiles.could_not_confirm_saving_on_treadmill_request"));}else if(Date.now()-attempt.started>=waitLimit){failAttempt(unconfirmedText());}}
- render();}catch{unavailable=true;if(attempt&&!attempt.settled&&Date.now()-attempt.started>=waitLimit)failAttempt(unconfirmedText());render();selector.disabled=true;}finally{fetching=false;}}
+ render();}catch{unavailable=true;if(!api.data&&!window.treadmillProfileIssue&&unreadySince===null)profileIssue('profiles.profiles_unavailable_reconnect');if(attempt&&!attempt.settled&&Date.now()-attempt.started>=waitLimit)failAttempt(unconfirmedText());render();selector.disabled=true;}finally{fetching=false;}}
  async function commit(items,active,transaction){if(api.writing)return;const current={started:Date.now(),settled:false,before:JSON.parse(JSON.stringify(api.data)),intended:JSON.parse(JSON.stringify({version:1,items,active})),transaction};attempt=current;try{const a=await api.save(items,active);if(a.generation!==current.before.generation||a.target_revision!==current.before.revision+1)throw Error('invalid_ack');target=a.target_revision;targetGeneration=a.generation;waitingSince=Date.now();unavailable=false;if(transaction)transaction.accepted();if(!transaction?.stayOpen)dialog.close();render();await refresh();}catch(e){current.started=Date.now();if(transaction)transaction.checking();message.textContent=checkingText();await refresh();}render();}
  selector.onclick=()=>{if(menu.hidden)openMenu();else closeMenu();};
  function closeButton(){const b=el('button',L("profiles.close"));b.type='button';b.onclick=()=>dialog.close();dialog.append(b);}

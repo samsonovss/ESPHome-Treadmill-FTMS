@@ -350,12 +350,36 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
   const post=async path=>{const r=await controls.send(path);if(!r.ok)throw Error(W("settings.rejected"));};
   const press=async n=>{const b=ent('button',n);if(!b)throw Error(W("settings.needs_new_firmware"));await post('/button/'+encodeURIComponent(b.name)+'/press');};
   const ins=()=>[...box.querySelectorAll('.bd-n')];
+  const ns3=box.querySelector('.bd-n[data-k="NS3"]');
+  const ns3Max=()=>Math.min(1000,Number(ent('number','Board NS3')?.max_value)||1000);
+  const syncNS3=()=>{
+   const max=String(ns3Max());if(!ns3||ns3.max===max)return;
+   ns3.min='10';ns3.max=max;ns3.step='1';
+   ST(ns3.closest('.bd-r').querySelector('code'),'NS3 · 10–'+max);
+  };
+  syncNS3();
+  let writingBoard=false;
+  const boardReady=()=>controls.fresh()&&controls.state()==='stopped';
   const cmd=i=>{const v=+i.value,k=i.dataset.k;return k==='SPDMAX'?`[SPDMAX:${String(Math.round(v*10)).padStart(3,'0')}]`:k==='SPDMIN'?`[SPDMIN:${String(Math.round(v*10)).padStart(2,'0')}]`:k==='NS1'||k==='NS3'?`[${k}:${String(Math.round(v)).padStart(4,'0')}]`:k==='GC3'?`[GC3:${String(Math.round(v)).padStart(3,'0')}]`:`[${k}:${Math.round(v)}]`;};
   $('.bd-fact').onclick=()=>{for(const i of ins())i.value=P.find(p=>p[0]===i.dataset.n)[4];msg=W("settings.stock_onboard_computer_values_filled_in");paint();};
-  $('.bd-write').onclick=async()=>{const v=Object.fromEntries(ins().map(i=>[i.dataset.k,i.value===''?NaN:+i.value]));
-   if(!init||!(v.SPDMAX>=5&&v.SPDMAX<=40)||!(v.SPDMIN>=0.1&&v.SPDMIN<v.SPDMAX)||!(v.INCMAX>=1&&v.INCMAX<=100)||!(v.WSIZE>=150&&v.WSIZE<=350)||!(v.NS1>=10&&v.NS1<=600)||!(Number.isInteger(v.NS3)&&v.NS3>=10&&v.NS3<=200)||!(v.GC3>=10&&v.GC3<=100)){msg=W("settings.check_the_values");paint();return;}
+  $('.bd-write').onclick=async()=>{if(writingBoard||!boardReady())return;const v=Object.fromEntries(ins().map(i=>[i.dataset.k,i.value===''?NaN:+i.value]));
+   if(!init||!(v.SPDMAX>=5&&v.SPDMAX<=40)||!(v.SPDMIN>=0.1&&v.SPDMIN<v.SPDMAX)||!(v.INCMAX>=1&&v.INCMAX<=100)||!(v.WSIZE>=150&&v.WSIZE<=350)||!(v.NS1>=10&&v.NS1<=600)||!(Number.isInteger(v.NS3)&&v.NS3>=10&&v.NS3<=ns3Max())||!(v.GC3>=10&&v.GC3<=100)){msg=W("settings.check_the_values");paint();return;}
    if(!confirm(W("settings.write_to_the_motor_board")+ins().map(cmd).join(' ')+W("settings.the_belt_must_be_stopped")))return;
-   try{for(const i of ins()){const d=ent('number',i.dataset.n);if(!d)throw Error(W("settings.needs_new_firmware"));await post('/number/'+encodeURIComponent(d.name)+'/set?value='+i.value);}await press('Board Write Settings');msg=W("settings.sent_waiting_for_confirmation");}catch(e){msg=W("settings.error")+e.message;}paint();};
+   writingBoard=true;paint();
+   try{
+    const confirmed=()=>numv('number','Board NS3')===v.NS3;
+    for(const i of ins()){
+     const d=ent('number',i.dataset.n);if(!d)throw Error(W('settings.needs_new_firmware'));
+     if(!boardReady())throw Error(W('settings.save_not_confirmed'));
+     await post('/number/'+encodeURIComponent(d.name)+'/set?value='+v[i.dataset.k]);
+    }
+    // HTTP 200 only queues a number call. Never commit a rejected NS3 to the board.
+    const until=Date.now()+3500;
+    while(boardReady()&&!confirmed()&&Date.now()<until)await new Promise(r=>setTimeout(r,80));
+    if(!boardReady()||!confirmed())throw Error(W('settings.save_not_confirmed'));
+    await press('Board Write Settings');msg=W('settings.sent_waiting_for_confirmation');
+   }catch(e){msg=W('settings.error')+e.message;}finally{writingBoard=false;paint();}
+  };
   for(const b of box.querySelectorAll('.bd-st'))b.onclick=async()=>{const m=+b.dataset.m;if(!confirm(W("settings.incline_step_0_write_max_incline",b.textContent,m)))return;
    try{const d=ent('number','Board Max Incline');if(!d)throw Error(W("settings.needs_new_firmware"));await post('/number/'+encodeURIComponent(d.name)+'/set?value='+m);const i=box.querySelector('.bd-n[data-k="INCMAX"]');if(i)i.value=m;await press('Board Calibrate Incline');msg=W("settings.written_calibrating");}catch(e){msg=W("settings.error")+e.message;}paint();};
   {const r=$('.bd-tst'),v=$('.bd-tstv');r.onpointerdown=r.ontouchstart=()=>{r.dataset.t=Date.now()+600000;};r.oninput=()=>{r.dataset.t=Date.now()+600000;v.textContent=(+r.value).toFixed(1).replace('.',',');};
@@ -366,7 +390,7 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
   $('.bd-reset').onclick=async()=>{if(!confirm(W("settings.reboot_the_motor_board_reset_the")))return;try{await press('Board Reset');}catch(e){msg=W("settings.error")+e.message;paint();}};
   let cLo=null,cHi=null,wasCal=false,stale=null; // cLo/cHi: raw pot extremes of the running calibration; stale: pre-calibration reading still shown when it starts
   painters.push(()=>{if(!init&&controls.fresh()){let ok=true;for(const i of ins()){const v=numv('number',i.dataset.n);if(v==null)ok=false;else i.value=v;}if(ok)init=true;}
-   $('.bd-write').disabled=!init;
+   syncNS3();$('.bd-write').disabled=!init||writingBoard||!boardReady();
    const acks=String(val('text_sensor','Board Acks')||'');for(const a of box.querySelectorAll('.bd-ack')){const m=acks.match(new RegExp('(?:^| )'+a.dataset.k+':([^ ]+)'));a.textContent=m?'✓ '+m[1]:'';}
    const v=val('text_sensor','Board Version'),r=val('text_sensor','Board Reply'),fb=numv('sensor','Treadmill Incline Feedback');ST($('.bd-v'),W("settings.version_2")+(v||'—'));
    ST($('.bd-link'),fb!=null?W("settings.online"):'—');ST($('.bd-rep'),r||'');
@@ -423,24 +447,71 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
   box.innerHTML=`<small class="is-note">${W("settings.working_setting_the_firmware_sends_every")}</small>
    <div class="mc-row"><label>${W("settings.incline_template")}<input class="mc-tpl mc-itpl" maxlength="24" spellcheck="false"></label><label>${W("settings.scale")}<select class="mc-sc"><option value="1">×1</option><option value="10">×10</option><option value="100">×100</option></select></label></div>
    <div class="mc-prev"></div>
-   <div class="mc-row"><label>${W("settings.speed_template")}<input class="mc-tpl mc-stpl" maxlength="24" spellcheck="false"></label><label>${W("settings.scale")}<select class="mc-sc mc-ssc"><option value="1">×1</option><option value="10">×10</option><option value="100">×100</option></select></label><label>${W("settings.factor")}<input class="mc-tpl mc-sf" type="number" min="0.5" max="3" step="0.01" inputmode="decimal"></label></div>
+   <div class="mc-row"><label>${W("settings.speed_template")}<input class="mc-tpl mc-stpl" maxlength="24" spellcheck="false"></label><label>${W("settings.scale")}<select class="mc-sc mc-ssc"><option value="1">×1</option><option value="10">×10</option><option value="100">×100</option></select></label></div>
+   <label class="mc-factor"><span>${W("settings.factor")}<small>SETSPD · 0.50–3.00</small></span><input class="mc-tpl mc-sf" type="text" inputmode="decimal" maxlength="6" autocomplete="off" disabled></label>
    <div class="mc-sprev"></div>
-   <small class="is-note">${W("settings.speed_factor_command_speed_factor_normally")}</small>
+   <small class="is-note mc-factor-note"></small>
    <div class="mc-row"><button class="is-b mc-apply">${W("settings.apply")}</button><button class="is-b mc-psa">${W("settings.back_to_psa15h_0200")}</button><em class="mc-fmsg"></em></div>
    <small class="is-note">${W("settings.03d_a_3_digit_zero_padded")}</small>`;
-  const $=q=>box.querySelector(q),tpl=$('.mc-itpl'),sc=$('.mc-sc'),stpl=$('.mc-stpl'),ssc=$('.mc-ssc'),sf=$('.mc-sf');const fk=()=>{const v=+sf.value;return v>=0.5&&v<=3?v:1;};let init=false;
-  const fmt=(t,v)=>{const m=t.match(/%(0?)([1-6]?)d/);if(!m)return '—';let x=String(Math.abs(v));if(m[1]&&m[2])x=x.padStart(+m[2],'0');return t.replace(m[0],(v<0?'-':'')+x);};
-  const post=async path=>{const r=await controls.send(path);if(!r.ok)throw Error(W("settings.rejected"));};
-  const save=async(it,is,st,ss)=>{const t=ent('text','Motor Incline Template'),s2=ent('select','Motor Incline Scale'),t3=ent('text','Motor Speed Template'),s3=ent('select','Motor Speed Scale');if(!t||!s2||!t3||!s3)throw Error(W("settings.needs_new_firmware"));
-   await post('/text/'+encodeURIComponent(t.name)+'/set?value='+encodeURIComponent(it));await post('/select/'+encodeURIComponent(s2.name)+'/set?option='+is);
-   await post('/text/'+encodeURIComponent(t3.name)+'/set?value='+encodeURIComponent(st));await post('/select/'+encodeURIComponent(s3.name)+'/set?option='+ss);const f=ent('number','Motor Speed Factor');if(f)await post('/number/'+encodeURIComponent(f.name)+'/set?value='+fk());};
-  const say=m=>{ST($('.mc-fmsg'),m);};
-  $('.mc-apply').onclick=async()=>{const it=tpl.value.trim(),st=stpl.value.trim();if(!confirm(W("settings.the_firmware_will_send_incline_4",fmt(it,Math.round(4.3*+sc.value)),fmt(st,Math.round(5*fk()*+ssc.value)))))return;try{await save(it,sc.value,st,ssc.value);say(W("settings.saved"));}catch(e){say(W("settings.error")+e.message);}};
-  $('.mc-psa').onclick=async()=>{tpl.value='[SETINC:%03d]';sc.value='10';stpl.value='[SETSPD:%03d]';ssc.value='10';sf.value='1';paint();try{await save(tpl.value,'10',stpl.value,'10');say(W("settings.psa15h_0200_format_restored"));}catch(e){say(W("settings.error")+e.message);}};
-  tpl.oninput=sc.onchange=stpl.oninput=ssc.onchange=sf.oninput=()=>paint();
-  painters.push(()=>{if(!init&&controls.fresh()){const t=val('text','Motor Incline Template');if(t!=null){tpl.value=t;sc.value=val('select','Motor Incline Scale')??'10';stpl.value=val('text','Motor Speed Template')||'[SETSPD:%03d]';ssc.value=val('select','Motor Speed Scale')??'10';sf.value=val('number','Motor Speed Factor')??1;init=true;}else if(!tpl.value){tpl.value='[SETINC:%03d]';sc.value='10';stpl.value='[SETSPD:%03d]';ssc.value='10';sf.value='1';}}
-   $('.mc-prev').innerHTML=[0.8,4.3,15].map(v=>`<span>${String(v).replace('.',',')} % → <b>${fmt(tpl.value.trim(),Math.round(v*+sc.value))}</b></span>`).join('');
-   $('.mc-sprev').innerHTML=[1,5,18].map(v=>`<span>${v} ${W("settings.km_h")} → <b>${fmt(stpl.value.trim(),Math.round(v*fk()*+ssc.value))}</b></span>`).join('');});}
+  const $=q=>box.querySelector(q),tpl=$('.mc-itpl'),sc=$('.mc-sc'),stpl=$('.mc-stpl'),ssc=$('.mc-ssc'),sf=$('.mc-sf');
+  const fields=[[tpl,'text','Motor Incline Template'],[sc,'select','Motor Incline Scale'],[stpl,'text','Motor Speed Template'],[ssc,'select','Motor Speed Scale'],[sf,'number','Motor Speed Factor']];
+  const live=([,d,n])=>{const e=ent(d,n);return controls.fresh()&&e&&!e._cached?(e.value??e.state):null;};
+  const parse=v=>{const s=String(v??'').trim().replace(',','.');return /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(s)&&+s>=0.5&&+s<=3?+s:NaN;};
+  const decimal=(1.1).toLocaleString(lang()).includes(',')?',':'.';
+  const show=v=>v.toFixed(2).replace('.',decimal);
+  const fmt=(t,v)=>{const m=t.match(/%(0?)([1-6]?)d/);if(!m||!Number.isFinite(v))return '—';let x=String(Math.abs(v));if(m[2])x=x.padStart(+m[2],m[1]?'0':' ');return t.replace(m[0],(v<0?'-':'')+x);};
+  // Match lroundf(tenths * factor * scale / 10) in treadmill_motor::speed_cmd.
+  const speed=(v,f)=>Math.round(Math.fround(Math.fround(Math.fround(v*10*Math.fround(f))*+ssc.value)/10));
+  const dirty=new Set(),say=m=>ST($('.mc-fmsg'),m);let saving=false;
+  const complete=()=>fields.slice(0,4).every(a=>live(a)!=null);
+  const factorOnly=()=>dirty.size===1&&dirty.has(sf)&&live(fields[4])!=null;
+  const enabled=()=>controls.fresh()&&controls.state()==='stopped';
+  for(const [input] of fields)input.oninput=input.onchange=()=>{dirty.add(input);say('');paint();};
+  const matches=(a,b)=>a[0]===sf?Number(live(a))===b:String(live(a))===b;
+  async function apply(reset){
+   if(saving||!enabled()||(!complete()&&(reset||!factorOnly())))return;
+   const factor=live(fields[4]),legacy=factor==null;
+   if(legacy&&dirty.has(sf)){say(W('settings.save_not_confirmed'));return;}
+   const values=reset?['[SETINC:%03d]','10','[SETSPD:%03d]','10',1]:[tpl.value.trim(),sc.value,stpl.value.trim(),ssc.value,legacy?1:parse(sf.value)];
+   const [it,is,st,ss,k]=values;
+   if(!Number.isFinite(k)){say(W('settings.check_the_values'));sf.focus();return;}
+   const writes=fields.flatMap((a,i)=>!matches(a,values[i])&&(reset||dirty.has(a[0]))&&!(legacy&&i===4)?[[a,values[i]]]:[]);
+   if(!writes.length&&!reset){dirty.clear();say('');paint();return;}
+   const sp=reset?50:speed(5,k);
+   const msg=complete()?W('settings.the_firmware_will_send_incline_4',fmt(it,Math.round(4.3*+is)),fmt(st,sp)):
+    W('settings.factor')+' · SETSPD: '+show(+factor)+' → '+show(k)+'\n'+W('settings.apply')+'?';
+   if(!confirm(msg))return;
+   saving=true;say(W('settings.sent_waiting_for_confirmation'));paint();
+   try{
+    for(const [a,v] of writes){
+     if(!enabled()||live(a)==null)throw Error(W('settings.save_not_confirmed'));
+     const [,d,n]=a,r=await controls.send('/'+d+'/'+encodeURIComponent(ent(d,n).name)+'/set?'+(d==='select'?'option':'value')+'='+encodeURIComponent(v));
+     if(!r.ok)throw Error(W('settings.rejected'));
+    }
+    // ESPHome acknowledges queuing with HTTP 200. Only the state stream confirms the value.
+    const confirmed=()=>controls.fresh()&&writes.every(([a,v])=>matches(a,v));
+    for(let i=0;i<40&&!confirmed()&&controls.fresh();i++)await new Promise(r=>setTimeout(r,100));
+    if(!confirmed())throw Error(W('settings.save_not_confirmed'));
+    dirty.clear();say(W(reset?'settings.psa15h_0200_format_restored':'settings.saved'));
+   }catch(e){say(W('settings.error')+e.message);}finally{saving=false;paint();}
+  }
+  $('.mc-apply').onclick=()=>apply(false);$('.mc-psa').onclick=()=>apply(true);
+  painters.push(()=>{
+   const ready=complete(),hasFactor=live(fields[4])!=null;
+   for(const a of fields){const input=a[0],v=live(a);input.disabled=saving||v==null;
+    if(!saving&&!dirty.has(input)&&v!=null){const next=input===sf?(Number.isFinite(parse(v))?show(+v):''):String(v);if(input.value!==next)input.value=next;}
+   }
+   if(!hasFactor&&!dirty.has(sf))sf.value='';
+   const k=hasFactor?parse(sf.value):dirty.has(sf)?NaN:1;
+   sf.setAttribute('aria-invalid',String(!Number.isFinite(k)));
+   ST($('.mc-factor-note'),W(!controls.fresh()?'settings.offline':hasFactor?'settings.speed_factor_command_speed_factor_normally':'settings.needs_new_firmware'));
+   $('.mc-apply').disabled=saving||!enabled()||(!ready&&!factorOnly());
+   $('.mc-psa').disabled=saving||!enabled()||!ready;
+   const preview=(selector,items)=>{const target=$(selector);if(target.textContent===items.map(x=>x.join('')).join(''))return;
+    target.replaceChildren(...items.map(([a,b])=>{const s=el('span'),strong=el('b');strong.textContent=b;s.append(a,strong);return s;}));};
+   preview('.mc-prev',[0.8,4.3,15].map(v=>[String(v).replace('.',',')+' % → ',fmt(tpl.value.trim(),Math.round(v*+sc.value))]));
+   preview('.mc-sprev',[1,5,18].map(v=>[v+' '+W('settings.km_h')+' → ',live(fields[2])!=null&&live(fields[3])!=null?fmt(stpl.value.trim(),speed(v,k)):'—']));
+  });}
  // Find commands (11.10): send any commands as typed (or loaded from a .txt), one by one, and collect what the board answers.
  {const c=customs.motorcmd,box=el('div','mc-box');c.append(box);
   box.innerHTML=`<h4>${W("settings.board_link")}</h4>

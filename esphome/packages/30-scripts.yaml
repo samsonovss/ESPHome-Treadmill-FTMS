@@ -1,3 +1,14 @@
+# Normal final STOP only. 1: first incline; 2: speed; 3: incline; 4: final speed.
+globals:
+  - id: stop_tx
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: stop_tx_at
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+
 script:
   # Глобальная аварийная остановка по температуре.
   # Причина определяется флагом overheat_sensor_fault.
@@ -1444,7 +1455,7 @@ script:
 #    - Суммы и счётчики времени, дистанции, скорости, наклона, пульса.
 #    - Максимальный пульс и время по зонам.
 # 5. Отправка команд на дорожку:
-#    - Дважды отправляет [SETSPD:000] для гарантированной остановки.
+#    - Торможение сразу, затем поочерёдные нулевые команды во время возврата наклона.
 # 6. Обновление FTMS статусов:
 #    - Fitness Machine Status → Stopped or Paused (0x02).
 #    - Training Status → Idle (0x01).
@@ -1457,6 +1468,23 @@ script:
     mode: single
     then:
       - lambda: 'treadmill_console::cancel();'
+      - if:
+          condition:
+            lambda: 'return !id(overheat_emergency_stop).is_running();'
+          then:
+            - script.stop: uart_send
+            - lambda: |-
+                // Brake before recorder/UI. Never queue incline behind this first frame.
+                treadmill_motor::returning = false;
+                id(stop_tx) = 0;
+                id(uart_send)->execute(treadmill_motor::speed_cmd(0));
+                if (!treadmill_console::blocked() && !treadmill_motor::listen &&
+                    !treadmill_motor::cal_active && !treadmill_motor::svc_busy) {
+                  id(stop_tx_at) = millis();
+                  id(stop_tx) = 1;
+                }
+          else:
+            - lambda: 'id(stop_tx) = 0;'
       - if:
           condition:
             lambda: 'return id(calibration_active);'
@@ -1567,12 +1595,16 @@ script:
           id(program_select).publish_state("None");
           id(map_select).publish_state("None");
 
-      - script.stop: uart_send
-      - lambda: |-
-          // Удаляем устаревшие команды и ставим остановку в UART-очередь.
-          id(uart_send)->execute(treadmill_motor::speed_cmd(0));  // format from Settings → Motor board (10.10)
-          id(uart_send)->execute(treadmill_motor::incline_cmd(0));  // format from Settings → Incline (10.10)
-      - logger.log: "treadmill: Stop speed and incline queued"
+      - if:
+          condition:
+            lambda: 'return id(overheat_emergency_stop).is_running();'
+          then:
+            - script.stop: uart_send
+            - lambda: |-
+                // Удаляем устаревшие команды и ставим остановку в UART-очередь.
+                id(uart_send)->execute(treadmill_motor::speed_cmd(0));  // format from Settings → Motor board (10.10)
+                id(uart_send)->execute(treadmill_motor::incline_cmd(0));  // format from Settings → Incline (10.10)
+            - logger.log: "treadmill: Stop speed and incline queued"
       - delay: 10ms
       - lambda: |-
           if (id(last_ftms_status)[0] != 0x02) {

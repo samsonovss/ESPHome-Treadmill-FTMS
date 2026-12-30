@@ -153,7 +153,7 @@ const RoutesMap=(()=>{
   const target=d.x||d.y?(vertical?-90:0)-Math.atan2(d.y,d.x)*180/Math.PI:P.angle??0;
   const first=P.angle==null||P.navVertical!==vertical;P.navVertical=vertical;
   P.angle=first?target:P.angle+((target-P.angle)%360+540)%360-180;
-  P.rotor.style.transformOrigin=`${x}px ${y}px`;P.rotor.style.transition=first?'none':'transform .45s linear';
+  P.rotor.style.transformOrigin=`${x}px ${y}px`;P.rotor.style.transition=first||P.motion?'none':'transform .45s linear';
   P.rotor.style.transform=`rotate(${P.angle}deg)`;return {x,y};
  }
  function navigationZoom(el,P){
@@ -234,11 +234,53 @@ const RoutesMap=(()=>{
   const prominent=live&&(el.classList.contains('v89-immersive')||(el.id==='trmap'&&el.closest('.wrap.v108w-route-active[data-view="train"]')&&matchMedia('(orientation:landscape) and (min-width:744px) and (min-height:560px) and (any-pointer:coarse), (min-width:744px) and (min-height:560px) and (hover:hover) and (pointer:fine), (orientation:portrait) and (min-width:744px) and (max-width:1100px) and (not ((hover:hover) and (pointer:fine)))').matches));
   const style={radius:prominent?12.5:live?9:6,color:prominent?'#ffffff':'var(--ink)',weight:prominent?3:2,fillColor:prominent?'#ff3b30':live?'var(--blue-65)':'var(--z3)',fillOpacity:1,interactive:false,className:live?'rm-live-position':''};
   if(!P[k]||!P.layers.includes(P[k])||!P.map.hasLayer(P[k])){P[k]=P.L.circleMarker(ll,style).addTo(P.map);P[k]._v108Prominent=prominent;P.layers.push(P[k]);}else{P[k].setLatLng(ll);if(P[k]._v108Prominent!==prominent){P[k].setStyle(style);P[k].setRadius(style.radius);P[k]._v108Prominent=prominent;}}P[k].bringToFront();}
+ // Leaflet rounds pan offsets and SVG points to pixels. Move the existing
+ // layers by the fractional remainder between map updates, not the whole
+ // polyline/tile set every frame. Keep the runner pinned in follow mode.
+ function paintMotion(el,P,now){
+  const map=P.map,r=P.followRoute,s=P.motion,path=P.cur?.getElement();
+  if(!s||!map||!r||!path||map._animatingZoom)return;
+  const km=Math.min(r.endKm,RouteMotion.at(s,now)/1000);
+  const ll=RoutesLib.pointAt(r,km);if(!ll)return;
+  const z=map.getZoom(),point=map.project(ll,z).subtract(map.getPixelOrigin());
+  const dot=map.latLngToLayerPoint(P.cur.getLatLng());
+  path.setAttribute('transform',`translate(${point.x-dot.x} ${point.y-dot.y})`);
+  if(P.follow&&cameraMode(el)===true){
+   P.followKm=km;P.lastLive=ll;
+   const a=navAnchor(el,P,ll,z),pos=map.layerPointToContainerPoint(point);
+   P.rotor.style.transform=`rotate(${P.angle}deg) translate3d(${a.x-pos.x}px,${a.y-pos.y}px,0)`;
+  }
+ }
+ function motion(el,s){
+  const P=panels.get(el);if(!P)return;
+  if(!s){
+   if(!P.motion)return;
+   P.motion=null;cancelAnimationFrame(P.raf);P.raf=0;
+   P.cur?.getElement()?.removeAttribute('transform');
+   if(P.angle!=null)P.rotor.style.transform=`rotate(${P.angle}deg)`;
+   return;
+  }
+  P.motion=s;
+  if(!P.raf&&P.map&&P.followRoute&&P.cur){
+   const frame=()=>{
+    P.raf=0;
+    if(!P.motion||el.hidden||!el.isConnected||!P.cur)return;
+    const now=RouteMotion.clock();
+    if(!el.classList.contains('scenic-active'))paintMotion(el,P,now);
+    if(P.motion.moving&&now<P.motion.until&& !el.classList.contains('scenic-active'))P.raf=requestAnimationFrame(frame);
+   };
+   P.raf=requestAnimationFrame(frame);
+  }
+ }
  // Live run: bright "passed" line, position dot, map follows the runner unless the user dragged it.
- function live(el,r,km){const P=panels.get(el);if(!P?.map||!r?.geom)return;const RL=RoutesLib;
+ function live(el,r,km,state=null){const P=panels.get(el);if(!P?.map||!r?.geom)return;const RL=RoutesLib;
+  motion(el,state);
+  if(state)km=Math.min(r.endKm,RouteMotion.at(state)/1000);
   if(!P.followInit){P.followInit=true;P.follow=cameraMode(el)??true;const manual=()=>{resetHeading(P);if(el.__v108yCamera){const c=el.__v108yCamera;c[el.classList.contains('v89-immersive')?'full':'compact']=false;P.follow=false;updateCameraButton(el);}else{P.follow=false;P.redraw?.();}};P.map.on('zoomend',()=>{if(cameraMode(el)===true&&!el.classList.contains('v89-immersive'))P[tallWorkout(el,P)?'tallZoom':'compactZoom']=Math.max(16,P.map.getZoom());});P.map.on('dragstart',manual);P.map.getContainer().addEventListener('touchstart',e=>{if(el.classList.contains('v89-immersive')&&e.touches.length>1)manual();},{passive:true});}const mode=cameraMode(el);if(mode!==null)P.follow=mode;
   const pts=km>0.005?RL.slice(r,0,km):[];if(!P.passed||!P.layers.includes(P.passed)){P.passed=P.L.polyline(pts,{color:'var(--blue-65)',weight:7,opacity:.95,interactive:false}).addTo(P.map);P.layers.push(P.passed);}else P.passed.setLatLngs(pts);
-  const ll=RL.pointAt(r,km);P.lastLive=ll;P.followRoute=r;P.followKm=km;cursor(el,ll,true);if(mode!==true)resetHeading(P);if(P.follow&&ll){if(mode===true){const z=navigationZoom(el,P),center=followCenter(el,P,ll,z);if(P.map.getZoom()!==z||P.map.project(center,z).distanceTo(P.map.project(P.map.getCenter(),z))>=1)P.map.setView(center,z,{animate:false});}else if(adaptiveFollow(el)){const z=Math.max(P.map.getZoom(),16);if(P.map.getZoom()<16){P.map.setView(followCenter(el,P,ll,z),z,{animate:false});}else{const p=P.map.latLngToContainerPoint(ll),a=adaptiveAnchor(el,P,ll,z);if(Math.hypot(p.x-a.x,p.y-a.y)>14&&!P.map._panAnim?._inProgress)P.map.panBy([p.x-a.x,p.y-a.y],{animate:true,duration:.45});}}else if(el.classList.contains('v89-immersive')){const opt=hudFit(el),size=P.map.getSize(),p=P.map.latLngToContainerPoint(ll),left=opt.paddingTopLeft[0]+12,top=opt.paddingTopLeft[1]+12,right=size.x-opt.paddingBottomRight[0]-12,bottom=size.y-opt.paddingBottomRight[1]-12;if(right>left&&bottom>top&&(p.x<left||p.x>right||p.y<top||p.y>bottom))P.map.panBy([p.x-(left+right)/2,p.y-(top+bottom)/2],{animate:true,duration:.6});}else{const z=Math.max(P.map.getZoom(),16);if(!P.map.getBounds().pad(-0.25).contains(ll)||P.map.getZoom()<16)P.map.setView(ll,z,{animate:true,duration:.8});}}}
+  const ll=RL.pointAt(r,km);P.lastLive=ll;P.followRoute=r;P.followKm=km;cursor(el,ll,true);if(mode!==true)resetHeading(P);if(P.follow&&ll){if(mode===true){const z=navigationZoom(el,P),center=followCenter(el,P,ll,z);if(P.map.getZoom()!==z||P.map.project(center,z).distanceTo(P.map.project(P.map.getCenter(),z))>=(state?24:1))P.map.setView(center,z,{animate:false});}else if(adaptiveFollow(el)){const z=Math.max(P.map.getZoom(),16);if(P.map.getZoom()<16){P.map.setView(followCenter(el,P,ll,z),z,{animate:false});}else{const p=P.map.latLngToContainerPoint(ll),a=adaptiveAnchor(el,P,ll,z);if(Math.hypot(p.x-a.x,p.y-a.y)>14&&!P.map._panAnim?._inProgress)P.map.panBy([p.x-a.x,p.y-a.y],{animate:true,duration:.45});}}else if(el.classList.contains('v89-immersive')){const opt=hudFit(el),size=P.map.getSize(),p=P.map.latLngToContainerPoint(ll),left=opt.paddingTopLeft[0]+12,top=opt.paddingTopLeft[1]+12,right=size.x-opt.paddingBottomRight[0]-12,bottom=size.y-opt.paddingBottomRight[1]-12;if(right>left&&bottom>top&&(p.x<left||p.x>right||p.y<top||p.y>bottom))P.map.panBy([p.x-(left+right)/2,p.y-(top+bottom)/2],{animate:true,duration:.6});}else{const z=Math.max(P.map.getZoom(),16);if(!P.map.getBounds().pad(-0.25).contains(ll)||P.map.getZoom()<16)P.map.setView(ll,z,{animate:true,duration:.8});}}
+  if(state){paintMotion(el,P,RouteMotion.clock());motion(el,state);}
+ }
  function follow(el,v){const P=panels.get(el),mode=cameraMode(el);if(mode!==null){if(v===undefined)return mode;el.__v108yCamera[el.classList.contains('v89-immersive')?'full':'compact']=!!v;syncCamera(el);return !!v;}if(!P?.map)return true;if(v===undefined)return P.follow!==false;P.follow=v;if(!v)resetHeading(P);if(!v&&P.fit)P.map.fitBounds(P.fit,hudFit(el));P.redraw?.();return v;}
  // Finished run: track coloured by heart-rate zone (segments {a,b,color} in km).
  function track(el,r,segs,key){const P=panels.get(el);if(!P?.map||!r?.geom||P.trackKey===key&&P.track?.every(l=>P.layers.includes(l)))return;P.trackKey=key;for(const l of P.track??[])l.remove();
@@ -467,5 +509,5 @@ function chart(x,W,H,{route,inc='var(--z3)',muted='var(--gray-59)',hoverKm=null,
   const LP=route.cat&&route.cardPoints?route.cardPoints:route.points,cm=RL.cal().max,lk=LP.map(p=>p[0]),lvv=LP.map(p=>p[1]),col=i=>GC[bin(RL.at(lk,lvv,ser.km[i]),cm)];let i0=0;
   for(let i=1;i<=ser.km.length;i++){if(i<ser.km.length&&col(i)===col(i0))continue;const j=Math.min(i,ser.km.length-1);x.beginPath();x.moveTo(X(ser.km[i0]),H);for(let q=i0;q<=j;q++)x.lineTo(X(ser.km[q]),E(ser.ele[q]));x.lineTo(X(ser.km[j]),H);x.closePath();x.fillStyle=col(i0)+(col(i0)===GC[0]?'40':'b0');x.fill();i0=i;}
   x.beginPath();ser.km.forEach((k,i)=>i?x.lineTo(X(k),E(ser.ele[i])):x.moveTo(X(k),E(ser.ele[i])));x.strokeStyle=COL.ele;x.lineWidth=2;x.stroke();return true;}
- return {qBadge,panel,cursor,live,follow,track,chart,mini,legend,calText,layers,editor,leaflet,STYLE,refit,syncCamera};
+ return {qBadge,panel,cursor,live,motion,follow,track,chart,mini,legend,calText,layers,editor,leaflet,STYLE,refit,syncCamera};
 })();

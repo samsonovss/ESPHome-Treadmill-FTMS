@@ -613,3 +613,13 @@ body[data-page=main] main{position:relative}body[data-page=main] main>header{pos
  .header-tools[slot="header-tools"] .profile-selector-name{max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .profile-editor .profile-actions button,.hm-dlg button,.profile-menu button,.language-menu button{min-height:48px}
 }
+
+/* Motor command factor is independent of the WSIZE service parameter. */
+.ds-motorfmt .mc-factor{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);font-weight:650;font-size:16px}
+.ds-motorfmt .mc-factor small{display:block;color:var(--muted);font:500 13px/1.5 ui-monospace,monospace}
+.ds-motorfmt .mc-sf{box-sizing:border-box;width:112px;height:48px;text-align:center;font-size:20px;background:var(--panel)}
+.ds-motorfmt .mc-sf[aria-invalid=true]{border-color:#e06857}
+.ds-motorfmt .mc-sprev{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
+.ds-motorfmt .mc-sprev b{font-family:ui-monospace,monospace}
+.ds-motorfmt .mc-sprev span:nth-child(2){font-weight:700}
+.ds-motorfmt .mc-fmsg{white-space:normal}

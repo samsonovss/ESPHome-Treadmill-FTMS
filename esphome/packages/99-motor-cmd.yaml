@@ -182,7 +182,7 @@ number:
     id: board_ns3
     name: "Board NS3"
     min_value: 10
-    max_value: 200
+    max_value: 1000
     step: 1
     mode: box
     entity_category: config
@@ -229,7 +229,8 @@ script:
       - delay: 200ms
       - lambda: 'char b[24]; snprintf(b, sizeof(b), "[NS1:%04d]", (int) lroundf(id(board_ns1).state)); if (!treadmill_console::blocked()) id(uart_bus).write_str(b);'
       - delay: 200ms
-      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[NS3:%04d]", (int) lroundf(id(board_ns3).state)); if (!treadmill_console::blocked()) id(uart_bus).write_str(b);'
+      # Extended NS3 values require an explicit settings write, not incline calibration.
+      - lambda: 'char b[24]; snprintf(b, sizeof(b), "[NS3:%04d]", (int) lroundf(id(board_ns3).state)); if ((!with_fadj || id(board_ns3).state <= 200) && !treadmill_console::blocked()) id(uart_bus).write_str(b);'
       - delay: 200ms
       - lambda: 'char b[24]; snprintf(b, sizeof(b), "[WSIZE:%d]", (int) lroundf(id(board_wsize).state)); if (!treadmill_console::blocked()) id(uart_bus).write_str(b);'
       - delay: 200ms

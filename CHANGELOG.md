@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.0.0-beta.19
+
+### English
+
+- **3D routes (beta):** switch between 2D and a 3D world on the full-screen GPS map without losing position. Real roads and elevation guide procedurally generated scenery. Follow the animated runner, use first person or switch to an overhead camera.
+- **Graphics:** choose detail up to Ultra, day, sunset or evening, shadows and individual effects. Lite reduces the load. The browser handles rendering; if WebGL or map data are unavailable, the workout continues in 2D.
+- **Touch controls:** larger map and camera buttons, stacked on narrow screens. Smoother movement in both 2D and 3D.
+- **First installation:** fixed unavailable profiles and endless loading in History and Progress on a blank device. The firmware initializes the workout archive only after verifying that the entire partition is erased. A storage error is shown instead of erasing existing data.
+- **Graphics and motion:** adjust render resolution, anti-aliasing, textures and effects in one panel. Scenery loads more smoothly, with regional vegetation and improved roofs and windows. The map and runner use the speed reported to Nextion and FTMS, even without a belt sensor. On iPad the FPS counter moves under Graphics.
+- **Normal STOP:** the controller now requests belt braking first, before returning the incline to zero. This sequence does not require an FC-33 sensor. Pause and emergency stop are unchanged.
+- **PSA15H-0200:** restored the SETSPD command multiplier (default 1.0). The software accepts NS3 values from 10 to 1000; the default remains 20. The upper limit is not a hardware rating. Only use values supported by your board and motor.
+
+### Русский
+
+- **Маршруты в 3D (бета):** на полноэкранной GPS-карте можно переключаться между 2D и 3D без потери позиции. Реальные дороги и рельеф дополняет процедурное игровое окружение. Камера следует за бегуном, показывает путь от первого лица или сверху.
+- **Графика:** детализация до Ultra, день, закат и вечер, тени и отдельные эффекты. Для снижения нагрузки есть Lite. Графику рисует браузер. Если WebGL или данные карты недоступны, тренировка продолжается в 2D.
+- **Управление:** увеличены кнопки карты и камер, на узком экране они выстраиваются слева в столбец. Движение стало плавнее в 2D и 3D.
+- **Первая установка:** исправлены недоступные профили и бесконечная загрузка истории и прогресса на новой плате. Прошивка создаёт архив, только если проверила весь раздел и он полностью пуст. При ошибке хранилища интерфейс сообщает о ней, а существующие данные не стираются.
+- **Графика и движение:** разрешение рендера, сглаживание, текстуры и эффекты собраны в одной панели. Окружение подгружается плавнее, растительность зависит от региона, исправлено мерцание окон и крыш. Карта и бегун используют скорость, передаваемую на Nextion и по FTMS, даже без датчика полотна. На iPad индикатор FPS перенесён под кнопку «Графика».
+- **Штатный STOP:** сначала отправляется команда торможения полотна, затем начинается возврат наклона к нулю. Датчик FC-33 для этой последовательности не обязателен. Пауза и аварийная остановка не изменены.
+- **PSA15H-0200:** возвращён коэффициент команды SETSPD (по умолчанию 1,0). Программный диапазон NS3 — 10–1000, заводское значение — 20. Верхняя граница не означает, что плата и двигатель поддерживают такое значение.
+
 ## 1.0.0-beta.18
 
 ### English
