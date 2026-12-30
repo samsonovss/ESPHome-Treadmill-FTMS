@@ -11,6 +11,8 @@ The project targets compatible PSA(xx) motor controllers. A UART connector alone
 
 [![ESP32-S3 wiring diagram](images/connection.png)](images/connection.png)
 
+[Experimental YPOO YP-M2352 console wiring](ypoo-contributing.md#experimental-console-wiring)
+
 [Standard pin assignments](../esphome/packages/01-board-standard.yaml), from the ESP32-S3 side:
 
 | Connection | ESP32-S3 GPIO | Device pins |

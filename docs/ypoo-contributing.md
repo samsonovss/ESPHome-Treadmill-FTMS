@@ -3,6 +3,26 @@
 Based on the owner’s v23 protocol and key synchronizer. Not validated on the physical YPOO.
 Default off. Select Settings → Consoles → Original console while stationary, wait for the setting to save, then reboot. Changing the selection blocks starts until reboot or cancellation. With the profile off the pins are not allocated. Diagnostics only displays received signals.
 
+## Experimental console wiring
+
+> [!WARNING]
+> **Do not wire the treadmill from this drawing alone.** A project contributor added the YPOO console to the original diagram. The YP-M2352 firmware integration is experimental and has been tested only in simulation, not on the physical console. **Keep an independent, hardwired emergency stop. Never permanently bridge S/W to VCC.** A software pause cannot replace the hardware cutoff.
+>
+> The GPIO47 tap appears to be on the **VCC side** of the magnetic switch. A constant supply could leave the input HIGH even with the key removed. The `33k/12k` block does not show a complete divider or its ground reference. With the drive disconnected, verify that removing the key pulls GPIO47 LOW. Verify the independent cutoff separately.
+
+Compare the drawing with the [standard ESP32-S3 pinout](../esphome/packages/01-board-standard.yaml) and [YPOO signal settings](../esphome/packages/82-console-ypoo.yaml). Directions are relative to the ESP32-S3.
+
+| GPIO | Firmware function | What to check in the drawing |
+|---|---|---|
+| 4 / 5 | Inputs: pulse frames on 4, D5 UART RX (115200, 8N1) on 5 | The 12 V half-duplex sketch labels the branches RX/TX. **Neither GPIO transmits.** Verify both received signals after level conversion; the drawing does not identify a confirmed D5 source. |
+| 6 | Heartbeat output, 38 Hz, 15.2% duty cycle | The 5 V watchdog label is on the console side of the converter. |
+| 47 | Required safety-key input, LOW on removal or loss of signal | Verify the switched signal, not just the presence of supply voltage. |
+| 7, 39 / 40, 41 / 42 | Isolated button emulation: toggle, speed − / +, incline − / + | **Not shown.** The handrail buttons on GPIO9/10 and GPIO13/14 are separate inputs. GPIO7 is not an emergency stop. |
+
+Unplug the treadmill before wiring. Verify isolation and **3.3 V logic** at every ESP32-S3 input, including the optional FC-33 output shown with a 5 V supply. Never apply 5 V or 12 V to a GPIO. The 85 °C label is the default motor temperature threshold, not a fixed cutoff; protection must be enabled.
+
+[![Contributor’s YPOO YP-M2352 console diagram, incomplete — read the safety notes above](images/ypoo-yp-m2352-wiring.png)](images/ypoo-yp-m2352-wiring.png)
+
 ## Reading the console panel
 
 One switch controls console sync and safety-key monitoring together. It shows the saved selection, not the current hardware state. **Reboot required** means the change is pending. The panel is absent in builds with `console_model: "none"`. Nextion is optional; the diagram is not a connection test.

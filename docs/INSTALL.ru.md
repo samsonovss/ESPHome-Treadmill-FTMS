@@ -11,6 +11,8 @@
 
 [![Схема подключения ESP32-S3](images/connection.png)](images/connection.png)
 
+[Экспериментальное подключение консоли YPOO YP-M2352](ypoo-contributing.md#experimental-console-wiring)
+
 [Стандартная распиновка](../esphome/packages/01-board-standard.yaml) со стороны ESP32-S3:
 
 | Подключение | GPIO ESP32-S3 | Контакт на устройстве |
