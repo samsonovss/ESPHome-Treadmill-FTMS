@@ -25,7 +25,7 @@ Open a GPS route in full screen and tap **3D**. Your browser renders real roads 
 
 ## Highlights
 
-- **Native Zwift incline.** The deck follows the route grade. [Calibrate the incline](docs/guides/ZWIFT.md) before enabling it.
+- **Native Zwift incline.** The deck follows the route grade.
 - **Standalone web interface.** Control the treadmill from a phone, tablet or computer. Everyday workouts need no internet connection, account or Home Assistant.
 - **Training.** Pair a BLE heart-rate monitor and let the treadmill adjust speed to keep you in your target zone. Choose HIIT, fartlek, custom intervals, GPS routes or the [Zwift route library](route_profiles/).
 - **Individual profiles.** Each runner gets their own programs, history and progress charts. Workouts stay on the board and export to [FIT](docs/WEB_UI.md#fit-export) or CSV.
@@ -63,13 +63,13 @@ Open a GPS route in full screen and tap **3D**. Your browser renders real roads 
 ¹ **Zwift:** automatic incline requires the option to select `KICKR RUN` for controllable incline on the pairing screen. Zwift sends the grade through the Wahoo Run service rather than the standard FTMS incline command.
 
 <details>
-<summary><b>Zwift incline setup and calibration</b></summary>
+<summary><b>How native Zwift incline works</b></summary>
 
 The firmware uses a Wahoo KICKR RUN compatibility profile for native incline.
 
-The current route grade comes from Zwift and is mapped to the treadmill's physical incline level. Settings: `Zwift Auto Incline`, `Treadmill Maximum Incline Level`, `Treadmill Real Grade At Maximum`, `Zwift Incline Intensity` (0-100%).
+The current route grade comes from Zwift and is mapped to the treadmill's physical incline level.
 
-A treadmill level of `15` is not necessarily a real `15%` grade. Measure the actual rise and calibrate before enabling automatic incline. See [Zwift setup and incline calibration](docs/guides/ZWIFT.md).
+A treadmill level of `15` is not necessarily a real `15%` grade. Measure the actual rise and calibrate before enabling automatic incline.
 
 <p align="center">
     <img src="docs/images/Zwift.gif" alt="Treadmill connected to Zwift" width="80%">
