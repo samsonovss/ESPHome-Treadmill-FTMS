@@ -2,7 +2,9 @@
 
 [Русский](README.ru.md) · [Installation](docs/INSTALL.md) · [Releases](https://github.com/samsonovss/ESPHome-Treadmill-FTMS/releases) · [Community](https://t.me/TreadmillSmart)
 
-Replace a compatible treadmill’s console with an **ESP32-S3**. Control workouts in your browser or connect to Zwift and other apps over **Bluetooth FTMS**. No account or Home Assistant required.
+**Turn an ordinary treadmill into a smart trainer.** An ESP32-S3 running ESPHome replaces the console on a compatible treadmill and connects directly to **Zwift, Kinomap** and other apps over **Bluetooth FTMS**. No bridge or companion app needed.
+
+With access to **native incline control in Zwift**, you’ll feel the deck rise as you climb in the game. Prefer to run without a fitness app? Start a workout right in your browser.
 
 <p align="center">
   <a href="https://samsonovss.github.io/ESPHome-Treadmill-FTMS/"><img src="docs/images/readme/demo-en.svg" alt="Try the demo"></a>
@@ -17,9 +19,20 @@ Replace a compatible treadmill’s console with an **ESP32-S3**. Control workout
 
 <sub>© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · AWS Terrain Tiles</sub>
 
-Open a GPS route, expand the map and tap **3D**. Follow the runner or switch to first person. Return to **2D** without pausing or losing your place.
+Open a GPS route in full screen and tap **3D**. Your browser renders real roads and terrain and adds buildings and trees based on map data. Run in first person or follow the runner, and adjust lighting and graphics as you go.
 
-The browser renders real roads and terrain, adding trees and buildings based on map data. Adjust lighting and graphics quality as you run. 3D needs WebGL and internet access. The view itself never changes the treadmill’s incline.
+3D requires WebGL and internet access. Switching back to **2D** keeps your workout running, preserves your position and leaves the incline unchanged.
+
+## Highlights
+
+- **Native Zwift incline.** The deck follows the route grade. [Calibrate the incline](docs/guides/ZWIFT.md) before enabling it.
+- **Standalone web interface.** Control the treadmill from a phone, tablet or computer. Everyday workouts need no internet connection, account or Home Assistant.
+- **Training.** Pair a BLE heart-rate monitor and let the treadmill adjust speed to keep you in your target zone. Choose HIIT, fartlek, custom intervals, GPS routes or the [Zwift route library](route_profiles/).
+- **Individual profiles.** Each runner gets their own programs, history and progress charts. Workouts stay on the board and export to [FIT](docs/WEB_UI.md#fit-export) or CSV.
+- **Home Assistant** is optional. Connect the treadmill as an ESPHome device to access its controls and sensors.
+- **AI agents via [MCP](docs/MCP.md)** can read workout summaries and save programs. They cannot start the belt.
+- **Seven languages:** English, Russian, Spanish, Brazilian Portuguese, Japanese, Simplified Chinese and Vietnamese.
+- **Original [YPOO YP-M2352](docs/ypoo-contributing.md) console** support includes speed and incline sync. It’s experimental, disabled by default and tested only in simulation.
 
 ## Quick Start
 
@@ -34,13 +47,90 @@ The browser renders real roads and terrain, adding trees and buildings based on 
 
 [Installation and troubleshooting](docs/INSTALL.md) · [Display selection](docs/BUILD.md#display-selection) · [Build from source](docs/BUILD.md)
 
-## Highlights
+## Fitness app compatibility
 
-- **Seven built-in languages:** English, Russian, Spanish, Brazilian Portuguese, Japanese, Simplified Chinese and Vietnamese. The dashboard works offline on phones, tablets and computers.
-- **Training:** heart-rate zones with a BLE strap, HIIT, fartlek, custom intervals, GPS routes and a [Zwift route library](route_profiles/).
-- **Individual profiles:** save workouts on the board, track progress and export [FIT](docs/WEB_UI.md#fit-export) or CSV files.
-- **Bluetooth:** Zwift, Kinomap, FitShow and Kinni. [Calibrate incline](docs/guides/ZWIFT.md) before letting Zwift move the deck automatically.
-- **Optional hardware:** Nextion display, position sensing for Free Run, belt speed and motor temperature sensors.
+| Feature | Zwift | Kinomap | FitShow | Kinni |
+|---|---:|---:|---:|---:|
+| Bluetooth discovery | ✅ | ✅ | ✅ | ✅ |
+| Speed, distance and heart rate | ✅ | ✅ | ✅ | ✅ |
+| Start, pause and stop | ➖ | ✅ | ✅ | ✅ |
+| Set speed and incline via FTMS | ➖ | ✅ | ✅ | ✅ |
+| Automatic incline by route grade | ✅¹ | ✅ | ✅ | ✅ |
+| Native Zwift incline | ✅¹ | ➖ | ➖ | ➖ |
+
+✅ Tested · ➖ Not applicable. Kinomap was tested on Android and iOS. Other FTMS apps may support different features.
+
+¹ **Zwift:** automatic incline requires the option to select `KICKR RUN` for controllable incline on the pairing screen. Zwift sends the grade through the Wahoo Run service rather than the standard FTMS incline command.
+
+<details>
+<summary><b>Zwift incline setup and calibration</b></summary>
+
+The firmware uses a Wahoo KICKR RUN compatibility profile for native incline.
+
+The current route grade comes from Zwift and is mapped to the treadmill's physical incline level. Settings: `Zwift Auto Incline`, `Treadmill Maximum Incline Level`, `Treadmill Real Grade At Maximum`, `Zwift Incline Intensity` (0-100%).
+
+A treadmill level of `15` is not necessarily a real `15%` grade. Measure the actual rise and calibrate before enabling automatic incline. See [Zwift setup and incline calibration](docs/guides/ZWIFT.md).
+
+<p align="center">
+    <img src="docs/images/Zwift.gif" alt="Treadmill connected to Zwift" width="80%">
+  </p>
+
+</details>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Apps[Zwift / Kinomap / other FTMS apps]
+    Web[Browser: built-in web UI]
+    HA[Home Assistant - optional]
+    AI[AI agent - MCP]
+    HR[BLE heart-rate strap]
+    GH[GitHub releases]
+    ESP[ESP32-S3 + ESPHome]
+    Display[Nextion]
+    Sensors[VL53L1X / FC-33 / DS18B20]
+    Board[Treadmill motor controller]
+
+    Apps <-->|BLE FTMS / RSC| ESP
+    Web <-->|HTTP / SSE| ESP
+    HA <-->|ESPHome API| ESP
+    AI -->|HTTP /mcp| ESP
+    HR -->|BLE Heart Rate| ESP
+    GH -->|firmware updates| ESP
+    Display <-->|UART| ESP
+    Sensors --> ESP
+    ESP <-->|UART SETSPD / SETINC| Board
+```
+
+The ESP32-S3 is the central controller. It takes commands from the web page, the display, workout programs or fitness apps, sends them to the motor controller and publishes telemetry back to every client.
+
+<details>
+<summary><b>Integrations, API and source code</b></summary>
+
+- **Home Assistant**: the treadmill appears as an ESPHome device with all controls and sensors. The private build uses API encryption; see [building from source](docs/BUILD.md).
+- **HTTP API**: live state over the standard ESPHome REST/SSE, plus workout archive and program endpoints. See the [API reference](docs/API.md) ([OpenAPI](docs/openapi.yaml)).
+- **AI agents (MCP)**: `http://<treadmill>/mcp` lets Claude and other MCP clients list workouts, read summaries and save programs. See [MCP](docs/MCP.md).
+
+[Bluetooth FTMS specification](docs/specs/FTMS_v1.0.pdf)
+
+- [`esphome/`](esphome/): firmware
+  - `treadmill-public.yaml`: build used for releases (no secrets, Wi-Fi setup hotspot);
+  - `treadmill.yaml`: private build with your own Wi-Fi/API/OTA secrets ([`secrets.example.yaml`](esphome/secrets.example.yaml));
+  - [`packages/`](esphome/packages/): hardware, sensors, BLE/FTMS, programs, recorder, display, updates;
+  - `*.h`: C++ parts (web page, recorder, programs, routes, MCP, motor);
+  - [`components/`](esphome/components/): local BLE server patch for FTMS/Zwift;
+- [`web-ui/`](web-ui/): web interface sources; `generate.py` builds `esphome/treadmill_dashboard.h`;
+- [`nextion_display/`](nextion_display/): display source, HMI and compiled TFT;
+- [`route_profiles/`](route_profiles/): Zwift running routes (map + elevation) for the route catalog;
+- [`tools/`](tools/): release script;
+- [`3d-models/`](3d-models/): printable enclosure and sensor mounts;
+- [`PCB/`](PCB/): future PCB design materials;
+- [`docs/`](docs/): guides, API reference, FTMS specification.
+
+**Planned:** cadence measurement.
+
+</details>
 
 ## Guides and reference
 
@@ -77,34 +167,6 @@ The workout controls, history and charts adapt to desktop, tablet and phone scre
 </details>
 
 <details>
-<summary><b>App compatibility and automatic incline in Zwift</b></summary>
-
-| Feature | Zwift | Kinomap | FitShow | Kinni |
-|---|---:|---:|---:|---:|
-| Treadmill discovery over BLE | ✅ | ✅ | ✅ | ✅ |
-| Speed, distance and heart-rate reporting | ✅ | ✅ | ✅ | ✅ |
-| Start / pause / stop from the application | ➖ | ✅ | ✅ | ✅ |
-| Target-speed and incline control from the application | ➖ | ✅ | ✅ | ✅ |
-| Automatic route-grade incline control | ✅ | ✅ | ✅ | ✅ |
-| Native Zwift route-grade incline control | ✅ | ➖ | ➖ | ➖ |
-
-✅ tested and working; ➖ not applicable. Kinomap tested on Android and iOS. Other FTMS apps may use different characteristics and commands.
-
-Standard FTMS covers all these apps. Native incline in Zwift additionally uses a Wahoo KICKR RUN compatibility profile: Zwift sends route grade through the Wahoo Run service, not the FTMS incline command.
-
-#### Zwift Automatic Incline
-
-The current route grade comes from Zwift and is mapped to the treadmill's physical incline level. Settings: `Zwift Auto Incline`, `Treadmill Maximum Incline Level`, `Treadmill Real Grade At Maximum`, `Zwift Incline Intensity` (0-100%).
-
-A treadmill level of `15` is not necessarily a real `15%` grade. Measure the actual rise and calibrate before enabling automatic incline. See [Zwift setup and incline calibration](docs/guides/ZWIFT.md).
-
-<p align="center">
-    <img src="docs/images/Zwift.gif" alt="Treadmill connected to Zwift" width="80%">
-  </p>
-
-</details>
-
-<details>
 <summary><b>Hardware, sensors and the experimental YPOO console</b></summary>
 
 Developed for a treadmill with a PSA(xx)-family motor board accepting commands such as:
@@ -134,59 +196,6 @@ With a VL53L1X or TOF400C position sensor installed, open **Settings → Belt** 
     <img src="docs/images/LM2596S.jpg" alt="LM2596S step-down converter" width="30%">
     <img src="docs/images/FC-33_speed_sensor.jpg" alt="FC-33 optical sensor" width="30%">
   </p>
-
-</details>
-
-<details>
-<summary><b>Architecture, integrations and source code</b></summary>
-
-```mermaid
-flowchart LR
-    Apps[Zwift / Kinomap / other FTMS apps]
-    Web[Browser: built-in web UI]
-    HA[Home Assistant - optional]
-    AI[AI agent - MCP]
-    HR[BLE heart-rate strap]
-    GH[GitHub releases]
-    ESP[ESP32-S3 + ESPHome]
-    Display[Nextion]
-    Sensors[VL53L1X / FC-33 / DS18B20]
-    Board[Treadmill motor controller]
-
-    Apps <-->|BLE FTMS / RSC| ESP
-    Web <-->|HTTP / SSE| ESP
-    HA <-->|ESPHome API| ESP
-    AI -->|HTTP /mcp| ESP
-    HR -->|BLE Heart Rate| ESP
-    GH -->|firmware updates| ESP
-    Display <-->|UART| ESP
-    Sensors --> ESP
-    ESP <-->|UART SETSPD / SETINC| Board
-```
-
-The ESP32-S3 is the central controller. It takes commands from the web page, the display, workout programs or fitness apps, sends them to the motor controller and publishes telemetry back to every client.
-
-- **Home Assistant**: the treadmill appears as an ESPHome device with all controls and sensors. The private build uses API encryption; see [building from source](docs/BUILD.md).
-- **HTTP API**: live state over the standard ESPHome REST/SSE, plus workout archive and program endpoints. See the [API reference](docs/API.md) ([OpenAPI](docs/openapi.yaml)).
-- **AI agents (MCP)**: `http://<treadmill>/mcp` lets Claude and other MCP clients list workouts, read summaries and save programs. See [MCP](docs/MCP.md).
-
-[Bluetooth FTMS specification](docs/specs/FTMS_v1.0.pdf)
-
-- [`esphome/`](esphome/): firmware
-  - `treadmill-public.yaml`: build used for releases (no secrets, Wi-Fi setup hotspot);
-  - `treadmill.yaml`: private build with your own Wi-Fi/API/OTA secrets ([`secrets.example.yaml`](esphome/secrets.example.yaml));
-  - [`packages/`](esphome/packages/): hardware, sensors, BLE/FTMS, programs, recorder, display, updates;
-  - `*.h`: C++ parts (web page, recorder, programs, routes, MCP, motor);
-  - [`components/`](esphome/components/): local BLE server patch for FTMS/Zwift;
-- [`web-ui/`](web-ui/): web interface sources; `generate.py` builds `esphome/treadmill_dashboard.h`;
-- [`nextion_display/`](nextion_display/): display source, HMI and compiled TFT;
-- [`route_profiles/`](route_profiles/): Zwift running routes (map + elevation) for the route catalog;
-- [`tools/`](tools/): release script;
-- [`3d-models/`](3d-models/): printable enclosure and sensor mounts;
-- [`PCB/`](PCB/): future PCB design materials;
-- [`docs/`](docs/): guides, API reference, FTMS specification.
-
-**Planned:** cadence measurement.
 
 </details>
 
