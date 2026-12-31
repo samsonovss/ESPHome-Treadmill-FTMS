@@ -13,9 +13,11 @@ With access to **native incline control in Zwift**, you’ll feel the deck rise 
 
 <p align="center"><sub>The demo simulates a treadmill. To install, use Chrome or Edge on a computer.</sub></p>
 
+https://github.com/user-attachments/assets/f829769c-47f4-4251-8f99-d2f9a6cf358a
+
 ## 3D GPS routes (beta)
 
-![A runner on a tree-lined path in the 3D route view](docs/images/readme/route-3d.jpg)
+https://github.com/user-attachments/assets/361886ec-60e2-40ba-b66f-51f4a4742e15
 
 <sub>© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · AWS Terrain Tiles</sub>
 
@@ -214,7 +216,7 @@ With a VL53L1X or TOF400C position sensor installed, open **Settings → Belt** 
     <img src="docs/images/treadmill/3.jpg" width="30%" alt="Finished treadmill, view 3">
   </p>
 
-Videos: [control dashboard overview](https://youtube.com/shorts/wjRsA46usog) · [treadmill running](https://youtube.com/shorts/QqvJLKn4GOk) · [Project video](https://github.com/user-attachments/assets/f829769c-47f4-4251-8f99-d2f9a6cf358a)
+Videos: [control dashboard overview](https://youtube.com/shorts/wjRsA46usog) · [treadmill running](https://youtube.com/shorts/QqvJLKn4GOk)
 
 </details>
 

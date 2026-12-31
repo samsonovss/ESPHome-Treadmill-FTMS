@@ -13,9 +13,11 @@
 
 <p align="center"><sub>Демо работает с виртуальной дорожкой. Для установки откройте Chrome или Edge на компьютере.</sub></p>
 
+https://github.com/user-attachments/assets/f829769c-47f4-4251-8f99-d2f9a6cf358a
+
 ## GPS-маршруты в 3D (бета)
 
-![Бегун на парковой дорожке в режиме 3D](docs/images/readme/route-3d.jpg)
+https://github.com/user-attachments/assets/361886ec-60e2-40ba-b66f-51f4a4742e15
 
 <sub>© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · AWS Terrain Tiles</sub>
 
@@ -214,7 +216,7 @@ ESP32-S3 — центральный контроллер. Он получает 
     <img src="docs/images/treadmill/3.jpg" width="30%" alt="Готовая дорожка, вид 3">
   </p>
 
-Видео: [обзор панели управления](https://youtube.com/shorts/wjRsA46usog) · [дорожка в работе](https://youtube.com/shorts/QqvJLKn4GOk) · [Видео проекта](https://github.com/user-attachments/assets/f829769c-47f4-4251-8f99-d2f9a6cf358a)
+Видео: [обзор панели управления](https://youtube.com/shorts/wjRsA46usog) · [дорожка в работе](https://youtube.com/shorts/QqvJLKn4GOk)
 
 </details>
 
