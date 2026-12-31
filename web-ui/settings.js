@@ -112,12 +112,12 @@ const DeviceSettings={mount({root,controls,t,lang}){
   ['speed','<path d="M12 14l4-4"/><path d="M3.3 17a9 9 0 1 1 17.4 0"/>',"settings.tab.speed","settings.tab.speed.description",[
    {sec:"settings.speed.sec.belt"},
    ['select','Acceleration Profile',"settings.entity.acceleration_profile.label",'',0,"settings.entity.acceleration_profile.hint"],
-   {sec:"settings.speed.sec.fc_33_speed_sensor"},
-   {note:"settings.speed.note.optical_sensor_on_the_motor_shaft"},
    ['switch','Speed Correction Mode',"settings.entity.speed_correction_mode.label",'',0,"settings.entity.speed_correction_mode.hint"],
    ['select','Speed Correction Profile',"settings.entity.speed_correction_profile.label",'',0,"settings.entity.speed_correction_profile.hint"],
    ['sensor','Treadmill Speed Motor',"settings.entity.treadmill_speed_motor.label","settings.unit.row_km_h",1,'',{dec:1}],
    ['sensor','Treadmill Speed',"settings.entity.treadmill_speed.label","settings.unit.row_km_h",1,'',{dec:1}],
+   {sec:"settings.speed.sec.fc_33_speed_sensor"},
+   {custom:'sensorpick'},
    {sec:"settings.speed.sec.mechanics"},
    {custom:'geometry'}]],
   ['belt','<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M7 8h10M7 15h10"/>',"settings.tab.belt","settings.tab.belt.description",[
@@ -893,12 +893,12 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
   }
   painters.push(paintD);let pending=false;TMDiag.on(()=>{if(!pending){pending=true;setTimeout(()=>{pending=false;paintD();},250);}});setInterval(paintD,5000);}
  // ---- About: firmware facts + hardware of this build ----
- // FC-33 motor-mounted encoder: field order follows the numbered diagram.
+ // One top view; only sensor details, measurements and fields vary by mode.
  {const c=customs.geometry,zero='0 0 0 0';
   const tr=k=>W('settings.geometry.'+k),q=s=>c.querySelector(s),colors=['#ffc45c','#61daed','#9ce780','#cbabff'];
-  let baseline='',dirty=false,pending='',note='',lastLang='',timer=0;
-  const field=i=>`<label class="gm-field gm-f${i}" style="--tone:${colors[i]}"><b>${i+1}</b><span data-gm="f${i}"></span><span class="gm-input"><input data-index="${i}" maxlength="6" autocomplete="off" inputmode="${i===1?'numeric':'decimal'}" placeholder="—"><small data-gm="${i===1?'pcs':'mm'}"></small></span></label>`;
+  const field=i=>`<label class="gm-field gm-optical gm-f${i}" style="--tone:${colors[i]}"><b>${i+1}</b><span data-gm="f${i}"></span><span class="gm-input"><input data-index="${i}" maxlength="6" autocomplete="off" inputmode="${i===1?'numeric':'decimal'}" placeholder="—"><small data-gm="${i===1?'pcs':'mm'}"></small></span></label>`;
   const target=(i,x,y,w,h,bx,by)=>`<g data-part="${i}" transform="translate(${x} ${y})"><rect class="gm-hit" width="${w}" height="${h}" rx="12"/><circle cx="${bx}" cy="${by}" r="19" fill="currentColor"/><text x="${bx}" y="${by+8}" text-anchor="middle" style="font:700 23px system-ui;fill:#0b1522">${i+1}</text></g>`;
+  const hallField=(i,k)=>`<label class="gm-field gm-magnetic" style="--tone:${i?'#cbabff':'#ffc45c'}"><b>${i+1}</b><span data-gm="${k}"></span><span class="gm-input"><input data-hall="${i}" maxlength="${i?5:2}" autocomplete="off" inputmode="${i?'decimal':'numeric'}"><small data-gm="${i?'mm':'pcs'}"></small></span></label>`;
   c.innerHTML=`<p class="gm-help" data-gm="help"></p><div class="gm-board">
   <svg class="gm-svg" viewBox="0 90 1460 679" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <defs><linearGradient id="gm3-metal" x2="1" y2="0"><stop offset="0.0" stop-color="#45505d"></stop><stop offset="0.14" stop-color="#92a0ab"></stop><stop offset="0.29" stop-color="#d9e1e4"></stop><stop offset="0.43" stop-color="#f6f9fa"></stop><stop offset="0.57" stop-color="#b3c1cd"></stop><stop offset="0.71" stop-color="#7e8993"></stop><stop offset="0.86" stop-color="#414c59"></stop><stop offset="1.0" stop-color="#252c37"></stop></linearGradient><linearGradient id="gm3-motor" x2="1" y2="0"><stop offset="0.0" stop-color="#111722"></stop><stop offset="0.14" stop-color="#364251"></stop><stop offset="0.29" stop-color="#65707b"></stop><stop offset="0.43" stop-color="#495563"></stop><stop offset="0.57" stop-color="#333e4b"></stop><stop offset="0.71" stop-color="#242e39"></stop><stop offset="0.86" stop-color="#171e27"></stop><stop offset="1.0" stop-color="#0e141b"></stop></linearGradient><linearGradient id="gm3-black" x2="1" y2="0"><stop offset="0.0" stop-color="#090e15"></stop><stop offset="0.2" stop-color="#23303c"></stop><stop offset="0.4" stop-color="#414b55"></stop><stop offset="0.6" stop-color="#27303b"></stop><stop offset="0.8" stop-color="#141a24"></stop><stop offset="1.0" stop-color="#090e15"></stop></linearGradient><linearGradient id="gm3-rail" x2="0" y2="1"><stop offset="0.0" stop-color="#272e39"></stop><stop offset="0.33" stop-color="#465461"></stop><stop offset="0.67" stop-color="#303b46"></stop><stop offset="1.0" stop-color="#1b232d"></stop></linearGradient><linearGradient id="gm3-belt" x2="0" y2="1"><stop offset="0.0" stop-color="#10151d"></stop><stop offset="0.25" stop-color="#293441"></stop><stop offset="0.5" stop-color="#151c23"></stop><stop offset="0.75" stop-color="#283540"></stop><stop offset="1.0" stop-color="#0d1218"></stop></linearGradient><linearGradient id="gm3-deck" x2="1" y2="0"><stop offset="0.0" stop-color="#3b4650"></stop><stop offset="0.5" stop-color="#232d37"></stop><stop offset="1.0" stop-color="#35404b"></stop></linearGradient><linearGradient id="gm3-rub" x2="1" y2="0"><stop offset="0.0" stop-color="#0b1118"></stop><stop offset="0.33" stop-color="#343c45"></stop><stop offset="0.67" stop-color="#181f29"></stop><stop offset="1.0" stop-color="#0d1119"></stop></linearGradient><pattern id="gm3-texture" width="9" height="8" patternUnits="userSpaceOnUse"><path d="M0 0l4 4 5-4M0 4l4 4 5-4" stroke="#9fabb9" stroke-opacity=".22" fill="none" stroke-width="1.5"></path></pattern></defs>
@@ -934,6 +934,7 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
 <path d="M1084 679l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
 <g transform="translate(519 0) scale(1 1) translate(-519 0)"><rect x="373" y="268" width="292" height="253" rx="14" fill="url(#gm3-rail)" stroke="#73808e" stroke-width="2" opacity="1"></rect><rect x="499" y="120" width="40" height="566" rx="5" fill="url(#gm3-metal)" stroke="none" stroke-width="1" opacity="1"></rect><circle cx="393" cy="288" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle><circle cx="393" cy="288" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle><circle cx="393" cy="288" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle><path d="M389 291l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><circle cx="393" cy="504" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle><circle cx="393" cy="504" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle><circle cx="393" cy="504" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle><path d="M389 507l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><circle cx="645" cy="288" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle><circle cx="645" cy="288" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle><circle cx="645" cy="288" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle><path d="M641 291l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><circle cx="645" cy="504" r="13" fill="#141b25" stroke="#61707d" stroke-width="2"></circle><circle cx="645" cy="504" r="9" fill="#a7b3bf" stroke="none" stroke-width="1"></circle><circle cx="645" cy="504" r="5" fill="#3b4554" stroke="none" stroke-width="1"></circle><path d="M641 507l8 -6" fill="none" stroke="#101620" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><rect x="423" y="216" width="192" height="42" rx="13" fill="url(#gm3-black)" stroke="none" stroke-width="1" opacity="1"></rect><rect x="409" y="240" width="220" height="268" rx="24" fill="url(#gm3-motor)" stroke="#64707e" stroke-width="2" opacity="1"></rect><rect x="399" y="273" width="240" height="201" rx="10" fill="url(#gm3-motor)" stroke="#4e5864" stroke-width="2" opacity="1"></rect><rect x="408" y="258" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="408" y="266" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="408" y="281" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="408" y="465" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="408" y="481" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="408" y="490" width="223" height="5" rx="2" fill="#10151d" stroke="none" stroke-width="1" opacity="1"></rect><rect x="432" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="457" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="482" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="507" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="532" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="557" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="582" y="224" width="10" height="19" rx="4" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="390" y="509" width="258" height="64" rx="9" fill="url(#gm3-black)" stroke="#475361" stroke-width="2" opacity="1"></rect><rect x="398" y="565" width="242" height="10" rx="3" fill="url(#gm3-black)" stroke="none" stroke-width="1" opacity="1"></rect><rect x="404" y="304" width="6" height="137" rx="3" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect><rect x="625" y="304" width="6" height="137" rx="3" fill="#101820" stroke="none" stroke-width="1" opacity="1"></rect></g>
 <text x="519" y="383" font-family="system-ui" font-size="22" font-weight="600" fill="#f1f5fb" text-anchor="middle" data-gm="motor"></text>
+<g class="gm-optical">
 <rect x="376.5" y="182" width="285" height="15" rx="4" fill="url(#gm3-rail)" stroke="#a1afbb" stroke-width="1" opacity="1"></rect>
 <rect x="480" y="174" width="78" height="32" rx="5" fill="url(#gm3-metal)" stroke="none" stroke-width="1" opacity="1"></rect>
 <rect x="388" y="183" width="5" height="13" rx="2" fill="#060b11" stroke="none" stroke-width="1" opacity="1"></rect>
@@ -955,6 +956,7 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
 <rect x="373" y="174" width="43" height="29" rx="4" fill="#253240" stroke="none" stroke-width="1" opacity="1"></rect>
 <path d="M384 159Q382 119 422 115H477" fill="none" stroke="#d07166" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></path>
 <text x="347" y="245" font-family="DejaVu Sans" font-size="16" font-weight="700" fill="#63d6ec" text-anchor="start">FC-33</text>
+</g>
 <rect x="890" y="122" width="39" height="573" rx="4" fill="url(#gm3-metal)" stroke="none" stroke-width="1" opacity="1"></rect>
 <rect x="849" y="129" width="121" height="40" rx="6" fill="url(#gm3-black)" stroke="none" stroke-width="1" opacity="1"></rect>
 <rect x="846.3" y="164" width="125.4" height="397" rx="10" fill="url(#gm3-metal)" stroke="#bfc9d0" stroke-width="2" opacity="1"></rect>
@@ -989,6 +991,7 @@ const el=(tag,cls,html)=>{const n=document.createElement(tag);if(cls)n.className
 <path d="M846.3 448h125.4m-10 -6 10 6-10 6M856.3 442l-10 6 10 6" fill="none" stroke="#c3a5ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
 <path d="M846.3 433v30" fill="none" stroke="#c3a5ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
 <path d="M971.7 433v30" fill="none" stroke="#c3a5ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+<g class="gm-optical">
 <path d="M472.69 677h92.625m-10 -6 10 6-10 6M482.69 671l-10 6 10 6" fill="none" stroke="#99de8b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
 <path d="M472.69 662v30" fill="none" stroke="#99de8b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
 <path d="M565.31 662v30" fill="none" stroke="#99de8b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
@@ -1004,35 +1007,98 @@ ${Array.from({length:36},(_,k)=>`<path transform="rotate(${10*k} 150 239)" d="M1
 <circle cx="362" cy="189" r="5" fill="#63d6ec" stroke="none" stroke-width="1"></circle>
 <text x="150" y="380" font-family="system-ui" font-size="19" font-weight="600" fill="#a5b6c8" text-anchor="middle" data-gm="face"></text>
 <path d="M149 393V411" fill="none" stroke="#63d6ec" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
-<path d="M971.7 448H1151" fill="none" stroke="#c3a5ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+</g>
+<g class="gm-optical"><path d="M971.7 448H1151" fill="none" stroke="#c3a5ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path></g>
+<g class="gm-optical">
 <path d="M519 682v43H410v29" fill="none" stroke="#99de8b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
 <path d="M909 682v43h38v29" fill="none" stroke="#ffc15d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
   ${target(1,34,120,232,235,116,118)}${target(3,835,307,150,244,76,88)}${target(2,460,573,119,124,59,45)}${target(0,776,573,266,124,133,45)}
   <rect class="gm-hit" data-part="1" x="350" y="152" width="317" height="65" rx="8"/>
-  </svg>${field(1)}${field(3)}${field(2)}${field(0)}</div>
+</g>
+<g class="gm-magnetic">
+  <path d="M257 402L282 427V715Q282 739 306 739H730Q751 739 766 724L812 678" fill="none" stroke="#ffc45c" stroke-width="3" stroke-dasharray="9 6"/>
+  <g transform="translate(819 657)">
+    <path d="M-24 31h-36m36 7h-36m36 7h-36" stroke="#75d4d0" stroke-width="3"/>
+    <rect x="-28" y="18" width="62" height="42" rx="6" fill="#12645f" stroke="#72e0d1" stroke-width="2"/>
+    <rect x="-12" y="3" width="24" height="20" rx="3" fill="#101923" stroke="#94dfd8" stroke-width="2"/>
+    <text x="3" y="49" font-size="21" fill="#e6fffa" text-anchor="middle">Hall</text>
+  </g>
+  <text x="151" y="145" font-size="20" fill="#e2eaf5" text-anchor="middle" data-gm="f0"></text>
+  <circle cx="151" cy="300" r="126" fill="url(#gm3-black)" stroke="#778899" stroke-width="3"/>
+  <circle cx="151" cy="300" r="116" fill="#192637" stroke="#647487" stroke-width="5"/>
+  <circle cx="151" cy="300" r="72" fill="#304053" stroke="#607184" stroke-width="2"/>
+  <circle cx="151" cy="300" r="40" fill="url(#gm3-metal)" stroke="#94a5b4" stroke-width="2"/>
+  <circle cx="151" cy="300" r="26" fill="#182331"/>
+  <g data-magnets></g>
+  <path d="M132 417q19 10 38 0m-34 10q15 8 30 0" fill="none" stroke="#ffc45c" stroke-width="3" stroke-linecap="round"/>
+  <path d="M140 503v40m11-40v40m11-40v40" stroke="#75d4d0" stroke-width="5"/>
+  <rect x="103" y="450" width="96" height="59" rx="9" fill="#12645f" stroke="#72e0d1" stroke-width="3"/>
+  <rect x="132" y="438" width="38" height="24" rx="4" fill="#101923" stroke="#94dfd8" stroke-width="2"/>
+  <text x="151" y="496" font-size="29" fill="#e6fffa" text-anchor="middle">Hall</text>
+  ${target(0,16,167,270,377,135,133)}${target(1,835,307,150,244,76,88)}
+  <rect class="gm-hit" data-part="0" x="781" y="574" width="258" height="148" rx="8"/>
+</g>
+  </svg>${field(1)}${field(3)}${field(2)}${field(0)}${hallField(0,'pulses')}${hallField(1,'f3')}</div>
   <div class="gm-status"></div><output class="gm-result"></output><div class="gm-actions"><button type="button" class="is-b fc-apply gm-save"></button><span role="status"></span></div>`;
-  const inputs=[0,1,2,3].map(i=>q(`[data-index="${i}"]`)),save=q('.gm-save');
-  q('.gm-svg').onclick=e=>{const part=e.target.closest('[data-part]');if(part){const n=inputs[+part.dataset.part];n.focus();n.select();}};
-  function read(){const e=ent('text_sensor','FC33 Mechanics State'),a=String(e?.value??e?.state??'').split('|');return a.length===5&&a[0]==='M1'&&a.slice(1).every(x=>/^\d{1,4}$/.test(x))?a.slice(1).join(' '):'';}
-  function values(){const v=inputs.map((n,i)=>{const s=n.value.trim();return (i===1?/^\d{1,4}$/:/^\d{1,3}([.,]\d)?$/).test(s)?Math.round(+s.replace(',','.')*(i===1?1:10)):NaN;});
+  const picker=customs.sensorpick;
+  picker.innerHTML=`<div class="gm-toggle" dir="ltr"><button type="button">FC-33</button><button type="button">Hall</button></div><p class="ds-note"></p><strong role="status"></strong>`;
+  const tabs=[...picker.querySelectorAll('button')],names=['FC-33','Hall'];
+  const board=q('.gm-board');
+  board.insertAdjacentHTML('afterend',`<div class="gm-wire" dir="ltr"><b></b><span>VCC → 3.3 V</span><span>GND → GND</span><span class="gm-pin"></span></div><p class="gm-warn"></p>`);
+  const fields=[[0,1,2,3].map(i=>q(`[data-index="${i}"]`)),[...c.querySelectorAll('[data-hall]')]],save=q('.gm-save');
+  const state=name=>{const e=ent('text_sensor',name);return String(e?.value??e?.state??'');};
+  function read(){
+   const m=state('FC33 Mechanics State'),h=state('Belt Sensor State');
+   if(!/^M1(\|\d{1,4}){4}$/.test(m)||!/^H1\|[01]\|\d{1,2}\|\d{1,4}\|\d{1,2}\|[01]$/.test(h))return null;
+   const [,mode,n,r,pin,ok]=h.split('|').map(Number);
+   return {mode,n,r,pin,ok,fc:m.slice(3).replaceAll('|',' '),key:m+';'+h};
+  }
+  let mode=0,base=null,pending='',note='',lastLang='',timer=0,magnets=-1;
+  const edits=[false,false],fmt=(x,d)=>x.toFixed(d).replace('.',lang()==='ru'?',':'.');
+  function load(s){base=s;mode=s.mode;edits.fill(false);const fc=s.fc.split(' ');
+   fields[0].forEach((el,i)=>el.value=s.fc===zero?'':String(+fc[i]/(i===1?1:10)).replace('.',lang()==='ru'?',':'.'));
+   fields[1][0].value=s.n;fields[1][1].value=s.r?String(s.r/10).replace('.',lang()==='ru'?',':'.'):'';
+  }
+  function values(){const v=fields[mode].map((n,i)=>{const s=n.value.trim(),int=i===(mode?0:1);return (int?/^\d{1,4}$/:/^\d{1,3}([.,]\d)?$/).test(s)?Math.round(+s.replace(',','.')*(int?1:10)):NaN;});
+   if(mode)return v[0]>=1&&v[0]<=16&&v[1]>=150&&v[1]<=3000?v:null;
    const [a,n,b,r]=v;return a>=100&&a<=5000&&b>=50&&b<=3000&&a>=b&&r>=150&&r<=3000&&n>=1&&n<=1000?v:null;}
-  function draw(){const now=read(),cmd=ent('text','FC33 Mechanics Command');
+  function action(s,v){
+   if(!s)return null;
+   if(mode){if(!v)return null;const [n,r]=v;if(s.mode&&s.n===n&&s.r===r&&s.ok)return null;
+    return {cmd:`h ${n} ${r} ${s.mode} ${s.n} ${s.r}`,done:t=>t.mode&&t.ok&&t.n===n&&t.r===r};}
+   if(s.mode&&!v&&s.fc===zero&&fields[0].every(e=>!e.value.trim()))return {cmd:'f',done:t=>!t.mode};
+   if(!v)return null;const fc=v.join(' ');if(!s.mode&&fc===s.fc)return null;
+   return {cmd:(s.mode?'f ':'g ')+fc+' '+s.fc,done:t=>!t.mode&&t.fc===fc};
+  }
+  function draw(){
+   const s=read(),cmd=ent('text','FC33 Mechanics Command');
+   if(pending&&s&&pending.done(s)){clearTimeout(timer);pending='';note='settings.done';load(s);}
+   if(s&&!pending&&(!base||(!edits.some(Boolean)&&mode===base.mode&&s.key!==base.key)))load(s);
+   const stale=!!(s&&base&&s.key!==base.key),locked=!s||!cmd||!canEdit()||calibrationLocked()||!!pending;
+   tabs.forEach((b,i)=>{b.setAttribute('aria-pressed',String(i===mode));b.disabled=locked;});
+   board.classList.toggle('gm-hall',mode===1);
    if(lastLang!==lang()){lastLang=lang();for(const n of c.querySelectorAll('[data-gm]'))ST(n,n.dataset.gm==='mm'?'Ø '+W('settings.unit.row_mm'):tr(n.dataset.gm));ST(save,W('settings.apply'));}
-   if(pending&&now===pending){clearTimeout(timer);pending='';dirty=false;note='settings.done';}
-   if(!dirty&&!pending&&now!==baseline){baseline=now;const v=now.split(' ');inputs.forEach((n,i)=>n.value=now&&now!==zero?String(+v[i]/(i===1?1:10)).replace('.',lang()==='ru'?',':'.'):'');}
-   const active=!!now&&now!==zero,stale=dirty&&baseline!==now,locked=!cmd||!now||!canEdit()||calibrationLocked()||!!pending;
-   for(const n of inputs)n.disabled=!!pending;
-   const v=values();save.disabled=locked||stale||!v||v.join(' ')===now;
-   ST(q('.gm-status'),!now||!cmd?W('settings.fc33.requires-firmware'):tr(active?'enabled':'required'));
-   let result='';if(v){const [a,n,b,r]=v,mm=Math.PI*r*b/(10*a*n),fmt=x=>x.toFixed(3).replace('.',lang()==='ru'?',':'.');result=W('settings.geometry.ratio')+' '+fmt(a/b)+'  ·  '+tr('scale')+' '+fmt(mm);}
-   ST(q('output'),result||tr('range'));ST(q('[role=status]'),pending?'…':stale?W('settings.unconfirmed_check_the_value'):note?W(note):controls.state()!=='stopped'?W('settings.stop_the_treadmill_to_change_settings'):'');}
-  for(const [i,n] of inputs.entries()){q(`[data-part="${i}"]`).style.color=colors[i];n.onfocus=()=>{c.dataset.focus=i;};n.onblur=()=>delete c.dataset.focus;n.oninput=()=>{dirty=true;note='';draw();};}
-  async function apply(){draw();const v=values(),now=read();if(save.disabled||!now||!v)return;
-   const next=v.join(' ');if(!confirm(q('output').textContent+'\n'+q('.gm-status').textContent+'\n'+W('settings.apply')+'?'))return;
-   if(!canEdit()||now!==read()||calibrationLocked())return;pending=next;note='';draw();
-   const fail=()=>{if(pending===next){pending='';note='settings.unconfirmed_check_the_value';draw();}};timer=setTimeout(fail,6000);
-   try{const res=await controls.send('/text/'+encodeURIComponent(ent('text','FC33 Mechanics Command').name)+'/set?value='+encodeURIComponent('g '+next+' '+now));if(!res.ok&&pending===next){clearTimeout(timer);fail();}}catch{ /* Await device state even if the response was lost. */ }}
-  save.onclick=apply;painters.push(draw);}
+   const pin=s?'GPIO'+s.pin:'GPIO—';ST(q('.gm-wire b'),names[mode]);ST(q('.gm-pin'),'OUT → '+pin+' · 0–3.3 V');ST(q('.gm-warn'),W('settings.geometry.wiring',pin));
+   ST(q('.gm-help'),tr(mode?'hallHelp':'help'));ST(picker.querySelector('p'),mode?tr('hallNote'):W('settings.speed.note.optical_sensor_on_the_motor_shaft'));
+   ST(picker.querySelector('strong'),s&&s.mode!==mode?W('settings.geometry.pending',names[s.mode]):'');
+   for(const el of fields.flat())el.disabled=!!pending;
+   const count=Number(fields[1][0].value);if(count!==magnets){magnets=count;const n=Number.isInteger(count)&&count>0&&count<=16?count:0;
+    q('[data-magnets]').innerHTML=Array.from({length:n},(_,i)=>`<circle transform="rotate(${i*360/n} 151 300)" cx="151" cy="393" r="12" stroke="#fff0c1" stroke-width="2" fill="#ffb632"/>`).join('');}
+   const v=values();save.disabled=locked||stale||!action(s,v);
+   ST(q('.gm-status'),!s||!cmd?W('settings.fc33.requires-firmware'):!s.ok?tr('inputError'):mode?(s.mode?'Hall · '+tr('enabled'):''):tr(s.fc===zero?'required':'enabled'));
+   let result='';if(v){if(mode)result=tr('scale')+' '+fmt(Math.PI*v[1]/(10*v[0]),3);else{const [a,n,b,r]=v;result=tr('ratio')+' '+fmt(a/b,3)+'  ·  '+tr('scale')+' '+fmt(Math.PI*r*b/(10*a*n),3);}}
+   ST(q('output'),result||(mode?'① 1–16 · ② Ø 15–300 '+W('settings.unit.row_mm'):tr('range')));
+   ST(q('[role=status]'),pending?'…':stale?W('settings.unconfirmed_check_the_value'):note?W(note):controls.state()!=='stopped'?W('settings.stop_the_treadmill_to_change_settings'):'');
+  }
+  tabs.forEach((b,i)=>{b.onclick=()=>{if(b.disabled)return;const s=read();if(s&&s.key!==base?.key)load(s);mode=i;note='';draw();};
+   fields[i].forEach((n,j)=>{if(!i)board.querySelector(`.gm-optical [data-part="${j}"]`).style.color=colors[j];n.onfocus=()=>{c.dataset.focus=j;};n.onblur=()=>delete c.dataset.focus;n.oninput=()=>{edits[i]=true;note='';draw();};});});
+   board.querySelector('svg').onclick=e=>{const part=e.target.closest('[data-part]');if(part){const n=fields[mode][+part.dataset.part];n.focus();n.select();}};
+  save.onclick=async()=>{draw();const s=read(),a=action(s,values());if(save.disabled||!a)return;
+   if(!confirm([names[mode],q('output').textContent,q('.gm-status').textContent,W('settings.apply')+'?'].filter(Boolean).join('\n')))return;
+   if(!canEdit()||s.key!==read()?.key||calibrationLocked())return;pending=a;note='';draw();
+   const fail=()=>{if(pending===a){pending='';note='settings.unconfirmed_check_the_value';draw();}};timer=setTimeout(fail,6000);
+   try{const res=await controls.send('/text/'+encodeURIComponent(ent('text','FC33 Mechanics Command').name)+'/set?value='+encodeURIComponent(a.cmd));if(!res.ok&&pending===a){clearTimeout(timer);fail();}}catch{ /* Wait for the echoed device state. */ }};
+  painters.push(draw);}
  // Incline calibration by ruler (12.10): rear rests on a fixed support, grade = (front − rear) / L
  {const c=customs.inccalc,LK2='tm.inccal.v1';let lg='',open=false,v=(()=>{try{return JSON.parse(localStorage.getItem(LK2))||{};}catch{return {};}})();
   const send=async(n,x)=>{const r=await controls.send('/number/'+encodeURIComponent(n)+'/set?value='+x);if(!r.ok)throw Error(W("settings.rejected"));};

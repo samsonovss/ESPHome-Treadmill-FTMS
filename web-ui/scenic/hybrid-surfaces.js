@@ -36,13 +36,20 @@ function paintCover(c,local,path,resolution,scale,left,top){
     const base=h.kind==='city'?'#bbb4a5':h.kind==='forest'?colors.wood:h.alpine?colors.rock:h.climate==='arid'?colors.sand:h.kind==='mountain'?'#8f965f':'#8baa62';
     c.fillStyle=base;c.fillRect(0,0,resolution,resolution);
     for(let i=local.cover.length-1;i>=0;i--){
-        const p=local.cover[i];path(p);c.fillStyle=colors[p.kind];c.fill('evenodd');
-        if(p.kind==='farm'||p.kind==='paving'){
-            c.save();c.clip('evenodd');c.strokeStyle=p.kind==='farm'?'#6c662539':'#67534243';c.lineWidth=.48;
-            const gap=p.kind==='farm'?5:1.75;
+        const p=local.cover[i];path(p);
+        const tint=p.kind==='farm'?fieldPlan(p).ground:colors[p.kind];
+        if(['wood','scrub','sand','grass','gravel'].includes(p.kind)){
+            c.save();c.strokeStyle=tint;c.lineJoin='round';
+            for(const m of [5,2.4,1]){c.globalAlpha=.21;c.lineWidth=m*scale;c.stroke();}c.restore();
+        }
+        c.fillStyle=tint;c.fill('evenodd');
+        if(p.kind==='farm')paintRows(c,p,scale,left,top,resolution/scale);
+        if(p.kind==='paving'){
+            c.save();c.clip('evenodd');c.strokeStyle='#67534243';c.lineWidth=.48;
+            const gap=1.75;
             c.beginPath();
             for(let x=Math.floor(Math.max(left,p.bounds.minX)/gap)*gap;x<Math.min(p.bounds.maxX,left+resolution/scale);x+=gap){const u=(x-left)*scale;c.moveTo(u,0);c.lineTo(u,resolution);}
-            if(p.kind==='paving')for(let z=Math.floor(Math.max(top,p.bounds.minZ)/gap)*gap;z<Math.min(p.bounds.maxZ,top+resolution/scale);z+=gap){const v=(z-top)*scale;c.moveTo(0,v);c.lineTo(resolution,v);}
+            for(let z=Math.floor(Math.max(top,p.bounds.minZ)/gap)*gap;z<Math.min(p.bounds.maxZ,top+resolution/scale);z+=gap){const v=(z-top)*scale;c.moveTo(0,v);c.lineTo(resolution,v);}
             c.stroke();c.restore();
         }
     }

@@ -11,6 +11,7 @@ function emptyEnvironment(center){
         trees:[],
         benches:[],
         lamps:[],
+        structures:[],markers:[],
         real:false
     };
 }
@@ -124,12 +125,13 @@ function parseEnvironment(data,center,currentRoute,converted){
             tags,
             bounds:boundsOf(points)
         };
+        if(tags.barrier||tags.man_made||tags.natural==='cliff'||tags.waterway==='waterfall')env.structures.push(item);
         if(tags.highway){
             env.roads.push(item);
         }
         if(
             tags.waterway&&
-            !["dam","weir"].includes(tags.waterway)
+            !["dam","weir","waterfall"].includes(tags.waterway)
         ){
             env.rivers.push(item);
         }
@@ -191,6 +193,7 @@ function parseEnvironment(data,center,currentRoute,converted){
         switch(geometry.type){
             case "Point":{
                 const p=local(coords);
+                if(tags.waterway==='waterfall'||tags.natural==='rock'||tags.traffic_sign||['traffic_sign','give_way','stop'].includes(tags.highway)||['level_crossing','crossing'].includes(tags.railway))env.markers.push({...p,tags,id});
                 if(tags.natural==="tree"){
                     env.trees.push({...p,tags,id});
                 }

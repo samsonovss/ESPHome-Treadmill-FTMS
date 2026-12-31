@@ -161,6 +161,7 @@ function updateTrees(p){
         if(!mesh||mesh.instanceMatrix.count<count){
             if(mesh){treeLayer.remove(mesh);mesh.geometry.dispose();mesh.dispose();if(mesh.userData.ownedMaterial)mesh.material.dispose();}
             mesh=new T.InstancedMesh(geometryLibrary[shape],highMode&&highMats[shape]||materials.object,2**Math.ceil(Math.log2(Math.max(64,count*1.25))));
+            if(shape==='palmFan'){mesh.material=materials.object.clone();mesh.material.side=T.DoubleSide;mesh.material.vertexColors=true;mesh.userData.ownedMaterial=true;}
             mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
             // r128 allocates instanceColor on the first write using mesh.count.
             // Match the whole pool, not just the first patch's visible count.
@@ -214,6 +215,7 @@ function* buildPatch(cx,cz,group){
         rivers:localPolygons(env.rivers),
         trees:localPoints(env.trees),
         lamps:localPoints(env.lamps),
+        structures:localPolygons(env.structures),markers:localPoints(env.markers),
         benches:localPoints(env.benches),
         routeSegments:visibleRouteSegments(
             cx,cz,
@@ -221,6 +223,7 @@ function* buildPatch(cx,cz,group){
         )
     };
     yield;
+    yield* gradePavement(local,cx,cz);
     if(enhanced)prepareHabitat(local,cx,cz);
     if(local.ultraFar){
         local.mountain=mountainSite(local.habitat,route.unproject(cx,cz)[0]);
@@ -255,6 +258,7 @@ function* buildPatch(cx,cz,group){
         batch,
         painter
     );
+    if(enhanced)yield* landscapeDetails(group,cx,cz,local,batch,painter);
     if(local.ultraFar){
         groundContacts(cx,cz,local,painter);
         if(local.mountain)mountainDetails(cx,cz,local,batch,painter);
@@ -287,11 +291,12 @@ function* buildPatch(cx,cz,group){
     if(enhanced){
         yield;
         local.preview=yield* buildHorizon(group,cx,cz,local.habitat);
+        if(local.ultraFar)yield* cityBackdrop(group,cx,cz,local);
         if(world&&local.canopy)yield* warmTrees(local.canopy,Math.max(0,visualDistance-8));
     }
     return {local,info:{
         mountain:!!local.mountain,habitat:local.habitat?.kind||'classic',cover:local.cover?.length||0,kerbs:local.kerbs||0,lights:local.streetLights||0,
-        trees:treeCount,
+        detail:local.detailCounts,backdrop:local.backdrop,trees:treeCount,
         buildings:buildings.count,
         windows:buildings.windows,
         furniture:furnitureCount,

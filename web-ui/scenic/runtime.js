@@ -50,10 +50,50 @@ function release(){
         athlete?.mesh.skeleton.dispose();
         cancelPatch();clearTrees();disposeWorld();releaseUltra();disposeHigh();fineNoise?.dispose();sun?.shadow.map?.dispose();
         scene?.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();});
+        for(const tile of cropTiles.values())tile.dispose();cropTiles.clear();
         Object.values(geometryLibrary).forEach(g=>g.dispose());
         Object.values(materials).forEach(m=>m.dispose());
         if(!renderer.getContext().isContextLost())renderer.forceContextLoss();renderer.dispose();
     }
+}
+// A north-up cartographic layer for the HUD. Only the current OSM window
+// is rasterised, never a second scene or a second set of network requests.
+function scenicCartography(env){
+    const side=1024,half=side/2,{x,z}=env.center;
+    const sheet=workerMode?new OffscreenCanvas(side,side):document.createElement('canvas');
+    if(!workerMode)sheet.width=sheet.height=side;
+    const pen=sheet.getContext('2d',{alpha:false});
+    pen.fillStyle='#e2e4d3';pen.fillRect(0,0,side,side);
+    pen.translate(half-x,half-z);pen.lineJoin=pen.lineCap='round';
+    function line(points){
+        pen.moveTo(points[0].x,points[0].z);
+        for(let i=1;i<points.length;i++)pen.lineTo(points[i].x,points[i].z);
+    }
+    function area(items,color){
+        pen.fillStyle=color;
+        for(const a of items){
+            if(!visibleBounds(a.bounds,x,z,half))continue;
+            pen.beginPath();for(const ring of a.rings){line(ring);pen.closePath();}
+            pen.fill('evenodd');
+        }
+    }
+    area(env.green,'#a9cf99');area(env.water,'#73bcda');area(env.buildings,'#c4b8aa');
+    for(const a of env.rivers){
+        if(!visibleBounds(a.bounds,x,z,half))continue;
+        pen.beginPath();line(a.points);pen.strokeStyle='#73bcda';pen.lineWidth=4;pen.stroke();
+    }
+    const streets=[new Path2D(),new Path2D(),new Path2D()];
+    for(const a of env.roads){
+        if(!visibleBounds(a.bounds,x,z,half))continue;
+        const type=a.tags.highway,path=streets[/motorway|trunk|primary|secondary/.test(type)?2:/path|cycleway|footway|steps|track/.test(type)?0:1];
+        path.moveTo(a.points[0].x,a.points[0].z);
+        for(let i=1;i<a.points.length;i++)path.lineTo(a.points[i].x,a.points[i].z);
+    }
+    for(let i=0;i<3;i++){
+        pen.lineWidth=[4,8,13][i];pen.strokeStyle='#b8bbaa';pen.stroke(streets[i]);
+        pen.lineWidth-=2;pen.strokeStyle=i===2?'#ffe9ae':'#fffdf4';pen.stroke(streets[i]);
+    }
+    return {image:workerMode?sheet.transferToImageBitmap():sheet,x,z};
 }
 function activate(region){
     terrainTiles=region.heights;terrainAvailable=true;
@@ -61,6 +101,8 @@ function activate(region){
     if(!['water','green','roads','buildings','rivers','cover','trees'].some(k=>environment[k].length))throw Error('OSM empty');
     const p=route.at(visualDistance);
     if(!world)terrainBase=rawHeight(p.x,p.z);
+    // Missing 2D canvas support must not take down WebGL or the workout.
+    if(mini)try{mini(scenicCartography(environment));}catch{ /* route-only inset */ }
     // A coverage handoff supplies the next patch, not a second visible rebuild.
     if(!world)worldDirty=true;
     next=null;

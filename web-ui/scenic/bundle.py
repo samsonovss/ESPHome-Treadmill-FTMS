@@ -2,7 +2,7 @@
 from pathlib import Path
 import hashlib
 root=Path(__file__).parent
-parts=['display','projection','geography','terrain','materials','instancing','roads','road-match','road-detail','vegetation','buildings','furniture','hybrid-habitat','hybrid-surfaces','hybrid-light','hybrid-buildings','hybrid-flora','high-materials','high-flora','high-sky','ultra-water','ultra-finish','ultra-light','ultra-flora','ultra-film','ultra-props','ultra-mountain','runner-model','runner-motion','camera','optimization','runtime']
+parts=['display','projection','geography','terrain','materials','instancing','roads','road-match','road-detail','vegetation','buildings','furniture','hybrid-habitat','region-flora','landscape','infrastructure','hybrid-surfaces','hybrid-light','region-buildings','hybrid-buildings','hybrid-flora','high-materials','high-flora','high-sky','ultra-water','ultra-finish','ultra-light','ultra-flora','ultra-film','ultra-props','ultra-mountain','runner-model','runner-motion','camera','optimization','runtime']
 def pack():
     # r128 WebGLAnimation.dispose needs a frame scheduler in a dedicated worker too.
     code='(function(window){\n'
@@ -10,7 +10,7 @@ def pack():
         blob=(root/'vendor'/file).read_bytes()
         if hashlib.sha256(blob).hexdigest()!=sha:raise ValueError(file)
         code+='/* '+(root/'vendor'/(name+'.LICENSE')).read_text()+' */\n'+blob.decode()+'\n;\n'
-    code+='''(()=>{ "use strict"; const window=self;\n'''+(root.parent/'route-motion.js').read_text()+'\n'+(root/'stream.js').read_text()+'''\nwindow.ScenicV120=function({host,geom,profile,state,lite,fail,ready,stats,reduceMotion,settings}){\n'''
+    code+='''(()=>{ "use strict"; const window=self;\n'''+(root.parent/'route-motion.js').read_text()+'\n'+(root/'stream.js').read_text()+'''\nwindow.ScenicV120=function({host,geom,profile,state,lite,fail,ready,stats,mini,reduceMotion,settings}){\n'''
     code+='\n'.join((root/(file+'.js')).read_text() for file in parts)
     code+='\n};\n'+(root/'worker.js').read_text()+'\n})();\n}).call(self,self);\n'
     return code.encode()

@@ -10,7 +10,8 @@ function* createHybridFlora(cx,cz,local,painter,batch){
         cells.add(k);trees.push({x,z,tags,d,real});
     }
     for(const p of local.trees)plant(p.x,p.z,p.tags,true);
-    const grid=forest?6.6:park?8:9;
+    // Do not re-seed all trees when a moving patch changes habitat class.
+    const grid=6.6;
     for(let i=Math.floor((cx-range)/grid);i<=(cx+range)/grid;i++)for(let j=Math.floor((cz-range)/grid);j<=(cz+range)/grid;j++){
         if(j%32===0)yield;
         const rand=rndFactory(seed(i,j)),x=(i+.08+rand()*.84)*grid,z=(j+.08+rand()*.84)*grid;
@@ -19,7 +20,8 @@ function* createHybridFlora(cx,cz,local,painter,batch){
         const density=land?.kind==='wood'?.97:land?.kind==='scrub'?.34:land?.kind==='grass'?(tags.leisure==='park'?.52:tags.landuse==='meadow'?.037:.12):
             land||h.dense||h.alpine?0:h.canopy*(park?.37:forest?.92:.45);
         const factor=land?.kind==='wood'?1:h.region.high?.08:h.region.dry?.38:1;
-        if(rand()<density*factor)plant(x,z,tags);
+        const spacing=land?.kind==='wood'?1:tags.leisure==='park'?.68:land?.kind==='scrub'?.72:.54;
+        if(rand()<density*factor*spacing)plant(x,z,tags);
     }
     const green=h.season==='autumn'?[0xb4442b,0xe59432,0xc69b37,0x9a6928,0x9e953a]:h.season==='dry'?[0x717838,0x80873e,0x999148,0x6a7640,0x889749]:[0x407936,0x568b3c,0x689b43,0x77aa49,0x498839];
     const pine=[0x174d40,0x256046,0x30714d,0x438058];
@@ -32,21 +34,28 @@ function* createHybridFlora(cx,cz,local,painter,batch){
         const site=regionAt(latitude,lon,elevation,t.climate,t.season);
         const odds=site.high?.91:site.tropic?.015:site.cold?.81:site.dry?.055:
             clamp(.05+Math.max(0,lat-41)*.01+Math.max(0,elevation-350)*.0004,.05,.83);
-        const needle=t.leaf_type==='needleleaved'||t.wood==='coniferous'||
-            (t.leaf_type!=='broadleaved'&&t.wood!=='deciduous'&&rand()<odds);
-        const woodland=t.natural==='wood'||t.landuse==='forest'||(!t.landuse&&!t.natural&&forest);
+        const species=treeHabit(t,site,x,z);
+        const needle=species==='pine'||species==='fir'||!species&&(t.leaf_type==='needleleaved'||t.wood==='coniferous'||
+            (t.leaf_type!=='broadleaved'&&t.wood!=='deciduous'&&rand()<odds));
+        const woodland=t.natural==='wood'||t.landuse==='forest';
         const stature=site.high?.55:site.dry?.72:site.cold?.88:site.tropic?1.19:1;
         // A separate stream keeps morphology independent from placement, LOD and patch order.
         const habit=rndFactory(seed(x,z)^0x37bea911),age=habit(),shape=habit(),air=habit();
-        const slender=shape<.23&&!site.dry,spread=shape>.72||site.dry;
+        const slender=species==='slim'||species==='fir'||!species&&shape<.23&&!site.dry,spread=species==='wide'||species==='pine'||!species&&(shape>.72||site.dry);
         const scale=highMode?(.78+.36*age)*(slender?1.13:spread?.92:1):1;
-        const height=clamp(p.real&&parseFloat(t.height)||((woodland?7.2:5.1)+rand()*(woodland?6.4:4.7))*(needle?1.19:1)*stature*scale,2.7,30);
+        const height=clamp(p.real&&parseFloat(t.height)||((woodland?7.2:5.1)+rand()*(woodland?6.4:4.7))*(needle?1.19:1)*stature*scale*(species==='slim'?1.26:species==='palm'?1.14:woodland&&age>.91&&!site.high?1.18:1),2.7,30);
         const girth=highMode?(needle?.76+.43*shape:slender?.61:spread?1.18:.85+.25*age):1;
         const width=clamp(p.real&&parseFloat(t['diameter_crown'])/2||height*(needle?.228:site.dry?.48:site.tropic?.36:.325)*girth,.72,6.1);
         const trunk=clamp(height*(highMode?.014+.011*age:.024),.095,.42);
         const tint=Math.floor(rand()*green.length),a=rand()*TAU;
         if(!batch){
             if(highMode){painter.shadow(x,z,width*2.35,width*2.12);painter.shadow(x,z,trunk*8,trunk*8);}
+            return;
+        }
+        if(species==='palm'){
+            palmFan();const r=clamp(width*.93,1.3,4.1),top=height-r*.4,w=clamp(height*.016,.105,.25);
+            batch.add('trunk',x,y+top/2-.08,z,w,top+.16,w,0x846442,a);
+            batch.add('palmFan',x,y+top,z,r,r,r,site.dry?0x9ca645:[0x569537,0x7ab53c,0x418339][tint%3],a);
             return;
         }
         if(highMode){highTree(batch,painter,x,y,z,height,width,trunk,needle,tint,a,local.ultraFar?d*.69:d,site,habit,slender,spread,air,local.ultraFar);return;}

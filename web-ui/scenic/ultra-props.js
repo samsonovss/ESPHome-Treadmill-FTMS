@@ -54,7 +54,7 @@ function vergeStones(cx,cz,local,batch,painter){
     if(h.dense||h.season==='winter'||h.kind==='city')return;
     let total=0;
     const tones=alpine?[0xa89b83,0x7e7973,0x867663,0xb0a697]:[0x827c65,0x9c9278,0x6b7060,0x988772];
-    for(let i=Math.max(0,Math.floor(visualDistance-26));i<Math.min(route.length,visualDistance+109);i++){
+    for(let i=Math.max(0,Math.floor(visualDistance-44));i<Math.min(route.length,visualDistance+109);i++){
         const rnd=rndFactory(Math.imul(i+71,947111)),p=roadPoint(i),q=roadPoint(i+.7),dx=q.x-p.x,dz=q.z-p.z,L=Math.hypot(dx,dz);
         if(L<.01||rnd()>(alpine?.63:h.kind==='forest'?.32:.12))continue;
         const off=(rnd()<.5?-1:1)*(1.55+rnd()*(alpine?8:3.1)),x=p.x-dz/L*off,z=p.z+dx/L*off;

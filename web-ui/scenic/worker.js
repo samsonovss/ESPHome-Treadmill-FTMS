@@ -48,7 +48,8 @@ if(typeof document==='undefined'){
             if(d.type==='start'){
                 dispose();current=id;
                 host={isConnected:true,closest:()=>true,dpr:d.dpr,clientWidth:d.width,clientHeight:d.height,canvas:d.canvas};
-                engine=self.ScenicV120({...d.options,host,fail,ready:()=>send('ready'),stats:s=>send('stats',s)});
+                engine=self.ScenicV120({...d.options,host,fail,ready:()=>send('ready'),stats:s=>send('stats',s),
+                    mini:value=>postMessage({id,type:'mini',value},[value.image])});
                 engine.start().catch(fail);return;
             }
             if(id!==current||!engine)return;

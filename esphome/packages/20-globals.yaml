@@ -4,6 +4,11 @@ globals:
     restore_value: yes
     initial_value: '0'
 
+  - id: belt_hall
+    type: uint32_t
+    restore_value: yes
+    initial_value: '65536'  # FC-33, one pulse/rev, Hall roller not measured yet
+
   - id: current_page
     type: int
     restore_value: no

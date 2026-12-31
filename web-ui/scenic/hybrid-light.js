@@ -124,6 +124,85 @@ function* buildHorizon(group,cx,cz,habitat,coarse=null){
     if(habitat.mountain)mountainMaterial(mesh.material,habitat.mountain,'ridge');
     mesh.userData.ownedGeometry=mesh.userData.ownedMaterial=true;mesh.userData.distant=true;group.add(mesh);return mesh;
 }
+// A single optional city silhouette batch. Only loaded footprints and DEM
+// samples, with no second terrain surface, windows, mirror pass or shadows.
+function* cityBackdrop(group,cx,cz,local){
+    if(!local.ultraFar||!terrainAvailable||local.mountain||
+       !(local.habitat.dense||local.habitat.kind==='city'||local.buildings.length>=24))return;
+    const pos=[],rgb=[],index=[],budget=1900;
+    const point=(x,y,z,c)=>{pos.push(x,y,z);rgb.push(c.r,c.g,c.b);return pos.length/3-1;};
+    function height(x,z){
+        const p=terrainPixel(...route.unproject(x,z)),i=Math.floor(p.x),j=Math.floor(p.y);
+        if(pixelHeight(i,j)==null||pixelHeight(i+1,j)==null||pixelHeight(i,j+1)==null||pixelHeight(i+1,j+1)==null)return null;
+        return rawHeight(x,z)-terrainBase;
+    }
+    if(!local.preview){
+        let prev=null;
+        for(const radius of [256,286,350,460]){
+            yield;
+            const row=[],n=16,tint=linearColor(0x758467);
+            for(let i=0;i<4*n;i++){
+                const t=i%n*2/n-1,[u,v]=[[t,-1],[1,t],[-t,1],[-1,-t]][Math.floor(i/n)];
+                const x=cx+u*radius,z=cz+v*radius,y=height(x,z);
+                row.push(y==null?-1:point(x,y-(prev?.4:2.5),z,tint));
+            }
+            if(prev)for(let i=0;i<row.length;i++){
+                const j=(i+1)%row.length,a=prev[i],b=prev[j],c=row[i],d=row[j];
+                if(Math.min(a,b,c,d)>=0)index.push(a,b,c,b,d,c);
+            }
+            prev=row;
+        }
+    }
+    const dist=b=>Math.max(0,b.minX-cx,cx-b.maxX)**2+Math.max(0,b.minZ-cz,cz-b.maxZ)**2;
+    const far=[];let iter=0,blocks=0,trees=0;
+    for(const w of environment.buildings){
+        if((iter++&127)===0)yield;
+        const b=w.bounds,t=w.tags,d=dist(b);
+        if(d>440**2||d<135**2||local.drawn?.has(w)||w.rings.length!==1||t.location==='underground'||Number(t.layer)<0||
+           /^(shed|garages?|carport|roof|hut|construction)$/.test(t.building)||Math.min(b.maxX-b.minX,b.maxZ-b.minZ)<4)continue;
+        const h=clamp(parseFloat(t.height)||parseFloat(t['building:levels'])*3.18||(/^(house|detached|bungalow)$/.test(t.building)?6:10),2.3,280);
+        far.push({w,h,rank:d/Math.min(38,h)});
+    }
+    far.sort((a,b)=>a.rank-b.rank);
+    const roof=linearColor(0x8c9393),walls=[0xafa79c,0x939fa1,0xccc6b7,0xb7babe].map(linearColor);
+    for(const {w,h} of far){
+        if((iter++&7)===0)yield;
+        if(blocks>=86||index.length/3>=budget-130)break;
+        const b=w.bounds,y=height((b.minX+b.maxX)/2,(b.minZ+b.maxZ)/2);
+        if(y==null)continue;
+        const r=w.rings[0].slice();if(Math.hypot(r[0].x-r.at(-1).x,r[0].z-r.at(-1).z)<.01)r.pop();
+        if(r.length<3||r.length>38)continue;
+        const faces=T.ShapeUtils.triangulateShape(r.map(p=>new T.Vector2(p.x,p.z)),[]);
+        if(!faces.length)continue;
+        const top=y+h,low=y+(parseFloat(w.tags.min_height)||-3);if(low>=top)continue;
+        for(let i=0;i<r.length;i++){
+            const a=r[i],b=r[(i+1)%r.length],t=walls[(Math.round(Math.abs(a.x*.5+a.z))+i)&3];
+            const k=point(a.x,low,a.z,t);point(a.x,top,a.z,t);point(b.x,low,b.z,t);point(b.x,top,b.z,t);
+            index.push(k,k+1,k+2,k+1,k+3,k+2);
+        }
+        const k=pos.length/3;for(const p of r)point(p.x,top,p.z,roof);
+        for(const [a,b,c] of faces)index.push(k+a,k+b,k+c);
+        blocks++;
+    }
+    const leaf=linearColor(local.habitat.region?.dry?0x838455:0x50724c);
+    for(const p of environment.trees){
+        if((iter++&63)===0)yield;
+        if(trees>=55||index.length/3+4>budget)break;
+        const {x,z}=p,d=(x-cx)**2+(z-cz)**2;
+        if(d<255**2||d>410**2)continue;
+        const y=height(x,z);if(y==null)continue;
+        const h=clamp(parseFloat(p.tags?.height)||8,2,34),r=h*.31;
+        const k=point(x,y+h,z,leaf);point(x-r,y+h*.38,z,leaf);point(x,y+h*.38,z+r,leaf);point(x+r,y+h*.38,z,leaf);point(x,y+h*.38,z-r,leaf);
+        for(let i=0;i<4;i++)index.push(k,k+1+i,k+1+(i+1)%4);
+        trees++;
+    }
+    if(!index.length)return;
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.setIndex(index);
+    const mesh=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+    Object.assign(mesh.userData,{ownedGeometry:true,ownedMaterial:true,noMirror:true,distant:true,nearVertices:0});
+    if(!graphics.range)g.setDrawRange(0,0);
+    group.add(mesh);local.backdrop={blocks,trees,triangles:index.length/3};
+}
 let farJob=null;
 // Optional z10 DEM only for strong relief; local z13 remains authoritative.
 function extendHorizon(group,cx,cz,h,preview){

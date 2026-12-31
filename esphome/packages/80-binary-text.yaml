@@ -99,6 +99,18 @@ binary_sensor:
 # Текстовые сенсоры
 text_sensor:
   - platform: template
+    name: "Belt Sensor State"
+    id: belt_sensor_state
+    update_interval: 500ms
+    lambda: |-
+      const auto h = belt_sensor::Hall::unpack(id(belt_hall));
+      char state[40];
+      snprintf(state, sizeof(state), "H1|%u|%u|%u|%u|%u", unsigned(h.active), h.pulses,
+               h.roller, unsigned(${pin_fc33}), unsigned(!h.active || belt_sensor::attached));
+      if (id(belt_sensor_state).state == state) return {};
+      return std::string(state);
+
+  - platform: template
     name: "FC33 Mechanics State"
     id: fc33_mechanics_state
     update_interval: 500ms

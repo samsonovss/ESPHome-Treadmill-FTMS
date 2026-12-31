@@ -681,7 +681,7 @@ sensor:
     icon: "mdi:map-marker-distance"
     state_class: measurement
 
-# Raw Treadmill Data — счётчик импульсов энкодера (GPIO16).
+# Raw Treadmill Data — счётчик импульсов энкодера (pin_fc33).
 # Считает фронты (rising_edge), фильтр 13 мкс от дребезга.
 # pulse_counter выдаёт импульсы/мин каждые 250 мс.
 # Используется как источник для расчёта скорости.
@@ -715,6 +715,17 @@ sensor:
     unit_of_measurement: "km/h"
     accuracy_decimals: 1
     lambda: |-
+      const auto hall = belt_sensor::Hall::unpack(id(belt_hall));
+      if (hall.active) {
+        const auto reading = belt_sensor::measure(hall);
+        if (reading.moving || id(treadmill_raw_data).state > 0) {
+          id(treadmill_running) = true;
+          id(run_stopped_timer) = 0;
+        } else if (id(treadmill_running) && ++id(run_stopped_timer) >= 2) {
+          id(treadmill_running) = false;
+        }
+        return reading.speed;
+      }
       float raw_pulses = id(treadmill_raw_data).state;
       if (raw_pulses == 0.0) {
         if (id(treadmill_running)) {

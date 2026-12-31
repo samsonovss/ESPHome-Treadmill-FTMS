@@ -173,16 +173,21 @@ function* understorey(cx,cz,local,batch,painter){
             const x=(i+.05+rand()*.90)*pitch,z=(j+.05+rand()*.90)*pitch;
             if((x-cx)**2+(z-cz)**2>reach**2)continue;
             const land=local.cover.find(l=>insidePolygon(x,z,l)),t=land?.tags||{};
-            if(t.leisure==='pitch'||t.landuse==='flowerbed'||land&&!['wood','scrub','grass'].includes(land.kind))continue;
+            if(t.leisure==='pitch'||land&&!['wood','scrub','grass'].includes(land.kind))continue;
             if(!land&&(h.dense||h.kind==='city'||h.alpine||h.kind==='mountain'))continue;
             const wood=land?land.kind==='wood':h.kind==='forest',scrub=land?.kind==='scrub';
             // Low frequency patches leave clearings between clustered groups.
             const patch=.64+.22*Math.sin(x*.163+z*.073)+.18*Math.cos(z*.24-x*.081);
             const chance=site.cover*patch,shrub=rand()<(scrub?.94:wood?.50:t.leisure==='park'?.16:land?.kind==='grass'?.048:.078)*chance;
+            const flowers=t.landuse==='flowerbed'||(!wood&&!scrub&&land?.kind==='grass'&&patch>.69&&site.phase!=='winter'&&!site.dry);
             const grass=highMode&&rand()<(wood?1.06:scrub?.89:land?.kind==='grass'?.74:.39)*chance;
-            if(!shrub&&!grass||!local.canPlant(x,z,shrub?1.12:.45))continue;
+            if(!shrub&&!grass&&!flowers||!local.canPlant(x,z,shrub?1.12:.45))continue;
             const y=surfaceHeight(x,z),a=rand()*TAU;
-            if(shrub){
+            if(shrub&&wood&&!site.dry&&!site.high&&patch>.63&&highMode){
+                rosette('fern');const w=.58+rand()*.52;
+                batch.add('fern',x,y-.04,z,w,w*.86,w,site.tropic?0x4e9a39:0x729738,a);
+                painter.shadow(x,z,w*1.38,w*1.21);
+            }else if(shrub){
                 const w=(.38+rand()*.55)*(site.dry||site.high?.72:site.tropic?1.18:1);
                 const stretch=site.dry?.61:site.tropic?1.21:.91;
                 const lobes=eco?1:highMode?3:2;
@@ -190,6 +195,15 @@ function* understorey(cx,cz,local,batch,painter){
                     const u=k?a+k*2.4:a,r=w*(k?.62:.98),dx=k?Math.cos(u)*w*.67:0,dz=k?Math.sin(u)*w*.67:0;
                     if(k&&!local.canPlant(x+dx,z+dz,r))continue;
                     batch.add(highMode?'crown':'leaf',x+dx,y+r*.48,z+dz,r,r*stretch*(.79+rand()*.4),r,tones[k?0:1],u);
+                }
+            }
+            if(flowers&&(t.landuse==='flowerbed'||grass&&rand()<.41)){
+                const tint=[0xffd555,0xf2eee6,0xc086d9,0xec846b][Math.floor(rand()*4)];
+                for(let k=0;k<4;k++){
+                    const X=x+rand()*.75-.38,Z=z+rand()*.75-.38;
+                    if(!insidePolygon(X,Z,land))continue;
+                    const Y=surfaceHeight(X,Z);batch.add('pine',X,Y+.11,Z,.058,.27,.055,0x628730,a);
+                    batch.add('leaf',X,Y+.25,Z,.072,.054,.072,tint,a);
                 }
             }
             if(grass){

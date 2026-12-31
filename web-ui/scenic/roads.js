@@ -193,6 +193,7 @@ function groundPainter(cx,cz,local){
     }
     // Distant roads: identical footprints and palette; details are batched nearby.
     const sorted=local.roads.filter(r=>showRoad(r.tags)).sort((a,b)=>Number(!!b.rings)-Number(!!a.rings)||roadWidth(a.tags)-roadWidth(b.tags));
+    local.curves=roadCurves(local.roads,cx,cz);
     for(const road of sorted){
         if(road.rings){
             // An OSM plaza is a filled area with holes, not an extra loop of road.
@@ -219,8 +220,9 @@ function groundPainter(cx,cz,local){
             c.globalAlpha=.22;strokeLine(road.points,w+.06,'#8e7962');
             c.globalAlpha=.74;strokeLine(road.points,w*.69,paving(road.tags));c.restore();continue;
         }
-        strokeLine(road.points,w+.24,looseSurface(road.tags)?'#998462':'#85847c');
-        strokeLine(road.points,w,paving(road.tags));
+        const line=local.curves.get(road)||road.points;
+        strokeLine(line,w+.24,looseSurface(road.tags)?'#998462':'#85847c');
+        strokeLine(line,w,paving(road.tags));
     }
     // Shadows painted into the same terrain texture.
     function shadow(px,pz,width,depth){

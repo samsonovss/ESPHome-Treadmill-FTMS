@@ -9,7 +9,7 @@ function createBatcher(){
         x,y,z,
         sx,sy,sz,
         color,
-        angle=0,blade=false
+        angle=0,blade=false,rise=0
     ){
         if(!batches[shape]){
             batches[shape]=[];
@@ -18,6 +18,7 @@ function createBatcher(){
         dummy.rotation.set(0,angle,0);
         dummy.scale.set(sx,sy,sz);
         dummy.updateMatrix();
+        if(rise)dummy.matrix.elements[1]=rise; // row follows the sampled grade
         batches[shape].push({
             matrix:dummy.matrix.clone(),
             color,far,blade
@@ -66,7 +67,14 @@ function createBatcher(){
                 }
                 mesh.userData.noCast=shape==='grassTuft'||shape==='farCrown'||shape==='farFir';
             }
-            if(enhanced&&(shape==='crown'||shape==='grassTuft'||shape==='leaf'))fadeUnderstorey(mesh,shape==='grassTuft');
+            const rosette=shape==='fern'||shape==='sedge';
+            const row=cropTiles.has(shape);
+            if(rosette||row){
+                mesh.material=materials.object.clone();mesh.material.side=T.DoubleSide;
+                if(row){mesh.material.map=cropTiles.get(shape);mesh.material.alphaTest=.39;}
+                mesh.userData.ownedMaterial=mesh.userData.noMirror=mesh.userData.noCast=true;
+            }
+            if(enhanced&&(rosette||row||shape==='crown'||shape==='grassTuft'||shape==='leaf'))fadeUnderstorey(mesh,shape==='grassTuft');
             group.add(mesh);
             total+=list.length;
         }

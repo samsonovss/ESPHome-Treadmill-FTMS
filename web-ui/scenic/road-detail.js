@@ -154,6 +154,52 @@ function roadBatch(mountain=false){
     }
     return {quad:(poly,finish)=>{style=finish;split(poly,0);},finish,full:()=>xyz.length/3>(quality==='eco'?14000:29000)};
 }
+// Render-only fillets. Shared OSM nodes are junctions, not control points.
+// Keep original chainage for UVs; the road matcher and GPS never see this copy.
+function roadCurves(roads,cx,cz){
+    const curves=new Map(),seen=new Set(),locked=new Set();
+    const key=p=>Math.round(p.x*100)+':'+Math.round(p.z*100);
+    for(const road of roads){
+        if(!visibleBounds(road.bounds,cx,cz,186))continue;
+        for(const p of road.points||road.rings?.[0]||[]){
+            if(Math.abs(p.x-cx)>174||Math.abs(p.z-cz)>174)continue;
+            const k=key(p);if(seen.has(k)||road.rings)locked.add(k);seen.add(k);
+        }
+    }
+    for(const road of roads){
+        const t=road.tags,r=road.points;
+        if(!r||r.length<3||road.rings||!showRoad(t)||!visibleBounds(road.bounds,cx,cz,172)||
+            t.highway==='steps'||t.bridge&&t.bridge!=='no'||looseSurface(t)||['wood','metal'].includes(pavement(t)))continue;
+        const w=roadWidth(t),out=[];let chain=0;
+        for(let i=0;i<r.length;i++){
+            const a=r[i-1],b=r[i],c=r[i+1],A=a?Math.hypot(b.x-a.x,b.z-a.z):0;
+            chain+=A;
+            if(c&&A>1.3&&(b.x-cx)**2+(b.z-cz)**2<170**2&&!locked.has(key(b))){
+                const B=Math.hypot(c.x-b.x,c.z-b.z);
+                if(B>1.3){
+                    const u=(b.x-a.x)/A,v=(b.z-a.z)/A,x=(c.x-b.x)/B,z=(c.z-b.z)/B;
+                    const dot=clamp(u*x+v*z,-1,1);
+                    if(dot<.9986&&dot>.68){
+                        const sin=Math.sqrt((1-dot)*.5),cos2=(1+dot)*.5;
+                        // Maximum displacement at the quadratic midpoint = trim*sin/2.
+                        const trim=Math.min(5.5,.4*A,.4*B,Math.min(.5,.14*w)/sin);
+                        if(trim*sin>.055&&trim*cos2>(w*.5+1.9)*sin){
+                            const n=dot>.967?2:dot>.85?3:4;
+                            for(let j=0;j<=n;j++){
+                                const f=j/n,l=trim*(1-f)**2,h=trim*f*f;
+                                out.push({x:b.x-u*l+x*h,z:b.z-v*l+z*h,station:chain+(2*f-1)*trim});
+                            }
+                            continue;
+                        }
+                    }
+                }
+            }
+            out.push({x:b.x,z:b.z,station:chain});
+        }
+        if(out.length!==r.length)curves.set(road,out);
+    }
+    return curves;
+}
 function addRoadDetails(group,local,cx,cz,batch){
     const eco=quality==='eco',range=eco?89:119,atlas=roadAtlas(eco),base=roadBatch(local.mountain),guide=roadBatch();
     const pieces=[];
@@ -161,10 +207,10 @@ function addRoadDetails(group,local,cx,cz,batch){
     function join(a,b){const k=1/Math.max(.66,1+a.x*b.x+a.z*b.z);return {x:-(a.z+b.z)*k,z:(a.x+b.x)*k};}
     for(const road of local.roads){
         if(road.rings||!showRoad(road.tags)||!visibleBounds(road.bounds,cx,cz,range+32))continue;
-        const style=roadStyle(road.tags),pts=road.points,half=style.w/2;
+        const style=roadStyle(road.tags),pts=local.curves?.get(road)||road.points,half=style.w/2;
         let metres=0;
         for(let i=1;i<pts.length;i++){
-            const a=pts[i-1],b=pts[i],len=Math.hypot(b.x-a.x,b.z-a.z),start=metres;metres+=len;
+            const a=pts[i-1],b=pts[i],len=Math.hypot(b.x-a.x,b.z-a.z),start=metres;metres=b.station??(metres+len);
             if(len<.01)continue;
             const d=tangent(a,b),along=(cx-a.x)*d.x+(cz-a.z)*d.z;
             const lo=clamp(along-range-half,0,len),hi=clamp(along+range+half,0,len);
@@ -177,7 +223,7 @@ function addRoadDetails(group,local,cx,cz,batch){
                 const offset=(start+lo)%6;
                 finish={...style,from:i===1?lo-offset:10000,to:i===pts.length-1?len-lo+offset:10000};
             }
-            pieces.push({a,d,left,right,start,lo,hi,dist,style:finish,road});
+            pieces.push({a,d,left,right,start,lo,hi,dist,style:finish,road,uvStep:b.station==null?1:(metres-start)/len});
         }
     }
     // Reserve the texture and triangle budget for the nearest roads first.
@@ -194,7 +240,7 @@ function addRoadDetails(group,local,cx,cz,batch){
     for(const p of visible){
         const {a,d,left,right,start,lo,hi,style,slot}=p;
         const vert=(t,n,u)=>({x:a.x+d.x*t+n.x*(u-.5)*style.w,z:a.z+d.z*t+n.z*(u-.5)*style.w,
-            u:atlas.u(slot,u),v:((start+lo)%6+t-lo)/6});
+            u:atlas.u(slot,u),v:((start+lo*p.uvStep)%6+(t-lo)*p.uvStep)/6});
         base.quad([vert(lo,left,0),vert(hi,right,0),vert(hi,right,1),vert(lo,left,1)],style);
         if(base.full())break;
     }

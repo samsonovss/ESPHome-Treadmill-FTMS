@@ -115,8 +115,8 @@ function stop(){if(S.st==='stopped')return;const x=S.x;S={st:'stopped',x:null,hr
  for(const k of ['Treadmill Speed','Treadmill Speed Motor','Treadmill Speed Feedback'])set('sensor/'+k,0);set('text_sensor/Status',x.done?(x.cfg.program==='Fartlek'?'Fartlek: done':'Program: Done'):'');
  set('text_sensor/Workout Recorder Status','idle');set('text_sensor/Training Status','Idle');pubIdle();}
 // Synthetic belt calibration, independent of workout history and all hardware.
-const GM='text_sensor/FC33 Mechanics State',GM_CMD='text/FC33 Mechanics Command',gmPrefix='M1|';
-for(const [id,value] of [[GM,gmPrefix+'0|0|0|0'],[GM_CMD,'']]){const [domain,name]=id.split('/');E.set(id,{id,domain,name,value,state:value});}
+const HM='text_sensor/Belt Sensor State',GM='text_sensor/FC33 Mechanics State',GM_CMD='text/FC33 Mechanics Command',gmPrefix='M1|';
+for(const [id,value] of [[HM,'H1|0|1|0|16|1'],[GM,gmPrefix+'0|0|0|0'],[GM_CMD,'']]){const [domain,name]=id.split('/');E.set(id,{id,domain,name,value,state:value});}
 const CAL='text_sensor/Belt Calibration Status';E.set(CAL,{id:CAL,domain:'text_sensor',name:'Belt Calibration Status',value:'idle',state:'idle'});
 let calAt=null;
 function startCalibration(){if(S.st!=='stopped'||calAt!==null)return;calAt=Date.now();set('text_sensor/UI Control State','running|manual');set(CAL,'front|30');}
@@ -241,7 +241,16 @@ function act(e,a,q){const id=e.id;
  else if(e.domain==='select'&&a==='set'){const o=q.get('option');if((e.option||[]).includes(o))set(id,o);if(id==='select/Workout Program'&&S.st==='stopped')pubIdle();}
  else if(id===GM_CMD&&a==='set'){
   const fields=(q.get('value')||'').split(' ');
-  if(S.st==='stopped'&&fields.length===9&&fields[0]==='g'&&fields.slice(1,5).every(n=>/^[1-9]\d{0,3}$/.test(n))&&str(GM)===gmPrefix+fields.slice(5).join('|'))set(GM,gmPrefix+fields.slice(1,5).join('|'));}
+  const [op,...v]=fields,hm=str(HM).split('|'),hall=hm[1]==='1';
+  if(S.st==='stopped'&&calAt===null){
+   if(op==='h'&&v.length===5&&v.slice(2).join('|')===hm.slice(1,4).join('|')&&v.slice(0,2).every(t=>/^[1-9]\d{0,3}$/.test(t))&&+v[0]<=16&&+v[1]>=150&&+v[1]<=3000)set(HM,`H1|1|${v[0]}|${v[1]}|16|1`);
+   if(op===(hall?'f':'g')){
+    const [d,n,b,r]=v.map(Number);
+    if(v.length===8&&v.slice(0,4).every(t=>/^[1-9]\d{0,3}$/.test(t))&&str(GM)===gmPrefix+v.slice(4).join('|')&&d>=100&&d<=5000&&d>=b&&b>=50&&b<=3000&&n<=1000&&r>=150&&r<=3000)set(GM,gmPrefix+v.slice(0,4).join('|'));
+    else if(!hall||v.length)return;
+    if(hall)set(HM,`H1|0|${hm[2]}|${hm[3]}|16|1`);
+   }
+  }}
  else if(e.domain==='text'&&a==='set')set(id,q.get('value')??'');
  else if(e.domain==='switch')set(id,a==='turn_on'||(a==='toggle'&&!e.value));
  else if(e.domain==='button'&&a==='press'){const n=e.name;

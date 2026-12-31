@@ -1,12 +1,12 @@
 // Local context, not a geographical lookup table. Never modify the source GPS.
 function coverKind(t){
     const named=({sand:'sand',beach:'sand',bare_rock:'rock',scree:'gravel',shingle:'gravel',glacier:'snow',
-        grassland:'grass',heath:'scrub',scrub:'scrub',wood:'wood',fell:'rock',mud:'dirt'})[t.natural];
-    const use=({forest:'wood',meadow:'grass',grass:'grass',farmland:'farm',farmyard:'dirt',pasture:'grass',
+        grassland:'grass',heath:'scrub',scrub:'scrub',wood:'wood',fell:'rock',mud:'dirt',wetland:'scrub'})[t.natural];
+    const use=({forest:'wood',meadow:'grass',grass:'grass',farmland:'farm',farmyard:'dirt',pasture:'farm',plant_nursery:'farm',
         recreation_ground:'grass',orchard:'farm',vineyard:'farm',flowerbed:'grass',construction:'dirt'})[t.landuse];
     const material=({dirt:'dirt',mud:'dirt',earth:'dirt',ground:'dirt',grass:'grass',sand:'sand',gravel:'gravel',fine_gravel:'gravel',
         concrete:'paving',sett:'paving',paving_stones:'paving',paved:'paving',asphalt:'asphalt',rock:'rock',pebblestone:'gravel'})[t.surface];
-    const kind=material||named||use||(['park','garden','pitch'].includes(t.leisure)?'grass':t.amenity==='parking'?'asphalt':null);
+    const kind=(t.landuse==='meadow'&&/pasture|grazing/.test(t.meadow||'')?'farm':null)||material||named||use||(['park','garden','pitch'].includes(t.leisure)?'grass':t.amenity==='parking'?'asphalt':null);
     return typeof kind==='string'?kind:null;
 }
 function streamWidth(t){return widthMetres(t.width)??({river:14,canal:7,stream:1.75,ditch:.8,drain:1.1}[t.waterway]||2);}
@@ -80,7 +80,7 @@ function indexGround(local,cx,cz){
     return (x,z,r=0,except=undefined,stone=false)=>{
         const items=bins.get(key(x,z));if(!items)return true;
         for(const v of items){
-            if((except&&v.owner===except)||(stone&&v.mineral))continue;
+            if((except&&(v.owner===except||v.p===except))||(stone&&v.mineral))continue;
             if(v.p?insidePolygon(x,z,v.p):pointLineDistanceSquared(x,z,v.a,v.b)<(v.r+r)**2)return false;
         }
         return true;

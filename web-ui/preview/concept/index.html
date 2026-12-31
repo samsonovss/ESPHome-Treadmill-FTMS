@@ -4336,6 +4336,11 @@ function routeHud(el,r,pd){
  const primary=climb.querySelector('b'),primaryText=primary.textContent,parts=primaryText.match(/^(\S+)\s+(.+)$/);primary.classList.toggle('v109f-long',String(parts?parts[1]:primaryText).length>5);if(parts)primary.innerHTML=`<span>${safe(parts[1])}</span><em>${safe(parts[2])}</em>`;
  const meta=climb.querySelector('.v109f-climb-meta'),waiting=!!(valid&&rp&&(rp.k==='warm'||rp.k==='cool')&&rp.wait);meta.hidden=!waiting;meta.classList.toggle('v109f-wait',waiting);climb.classList.toggle('v109g-wait',waiting);length.hidden=true;if(waiting){detail.textContent=T('ждём пульс');detail.title=T('время вышло · ждём пульс');}
  const phaseKind=climb.dataset.climb,phaseIcon=phaseKind==='warm'||phaseKind==='cool'?'M3 12H7L10 5 14 19 17 12H21':phaseKind==='none'?'M3 12H21M15 6L21 12 15 18':'M3 18L10 11 14 13 21 5M14 5H21V12';climb.style.setProperty('--sport-phase',phaseKind==='warm'||phaseKind==='cool'?'#205849':phaseKind==='none'?'#304252':sportColors[binCl]);climb.style.setProperty('--sport-phase-light',phaseKind==='warm'||phaseKind==='cool'?'#9ceac8':phaseKind==='none'?'#dce9f4':sportLights[binCl]);const phaseLabel=climb.querySelector('small');phaseLabel.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${phaseIcon}"/></svg><span>${safe(phaseLabel.textContent)}</span>`;
+ if(typeof ScenicView!=='undefined'&&ser&&!live.routeVirtual)ScenicView.details(el,{
+  r,language:LANG(),valid,inc:c.inc,phase:phaseKind==='warm'||phaseKind==='cool'?phaseLabel.textContent+' '+primaryText+(waiting?' · '+detail.textContent:''):'',
+  unit:T('м'),finish:T('До финиша'),name:window.treadmillHistoryOwner?window.treadmillHistoryName:'',pace:fmt(c.spd,pace),
+  hr:hasHr?r0(c.hr):'—',cal:calBox.querySelector('b').textContent,zone:hudZone,bounds:hasBounds,pulseLabel:T('Пульс'),calLabel:T('Калории')
+ });
  const prof=h.querySelector('.hud-profile');if(ser&&ser.end>0){
   const W=600,H=62,cap=RL.cal().max,levels=r.points||[[0,0]],key=JSON.stringify(levels)+'|'+cap;
   if(prof.__v91Geom!==r.geom||prof.__v91Detail!==r.detail||prof.__v91Key!==key||!prof.querySelector('svg')){

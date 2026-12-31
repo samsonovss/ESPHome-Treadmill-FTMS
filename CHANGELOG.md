@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.0-beta.20
+
+### English
+
+- **Speed sensor:** choose FC-33 or Hall in Settings → Speed, just above the mechanical settings. FC-33 remains the default. The two sensors share one GPIO and keep separate calibration values. Connect only one sensor at a time; the GPIO input is 3.3 V, not 5 V.
+- **Hall setup:** enter pulses per front shaft revolution and the roller diameter under the belt. The diagram shows the sensor and magnets on the front pulley, with two magnets opposite each other for two pulses. Hall support was tested in simulation, not on physical hardware.
+- **3D map:** a compact 2D mini-map shows your position, color-coded gradients, current incline and distance to the next change. The heart-rate card shows the active zone and calories. Nearby shows only your selected profile; this is not multiplayer.
+- **Scenery:** more regional vegetation, crops, shoreline details, buildings and mapped infrastructure. Improved distant city views. Wooden paths no longer get railings simply because they are near water.
+- **Roads and rendering:** smoother bends, curbs and local road elevation changes without altering the route or treadmill incline. Reduced flicker on doors, tall facades and water behind railings. The 3D and 3D+ presets are now called Standard and Medium; quality settings are unchanged.
+- **Documentation:** refreshed quick start and added a contributor wiring diagram for the experimental YPOO YP-M2352 console. The diagram is not hardware-verified. Keep an independent emergency stop.
+
+### Русский
+
+- **Датчик скорости:** в разделе «Настройки → Скорость» перед параметрами механики можно выбрать FC-33 или Hall. По умолчанию остаётся FC-33. Вход GPIO общий, настройки хранятся отдельно. Подключайте только один датчик. На вход GPIO нельзя подавать 5 В — допустимый уровень 3,3 В.
+- **Настройка Hall:** укажите число импульсов за оборот переднего вала и диаметр ролика под полотном. На схеме видны датчик и магниты на переднем шкиве. При двух импульсах магниты показаны напротив друг друга. Hall проверен на имитаторе, не на реальной дорожке.
+- **Карта в 3D:** компактная 2D-мини-карта показывает положение бегуна, уклоны цветом, текущий наклон в процентах и расстояние до его смены. На карточке пульса видны активная зона и калории. В списке «Рядом» пока только выбранный профиль — это не сетевой режим.
+- **Окружение:** больше региональных растений, сельскохозяйственных культур, деталей берегов, зданий и объектов инфраструктуры по данным карты. Улучшен дальний план города. Близость к воде больше не добавляет перила на деревянные дорожки автоматически.
+- **Дороги и графика:** сглажены повороты, бордюры и мелкие перепады высоты дорог без изменения маршрута и наклона дорожки. Уменьшено мерцание дверей, фасадов высоток и воды за ограждениями. Пресеты 3D и 3D+ переименованы в Standard и Medium без изменения качества.
+- **Документация:** обновлён быстрый старт, добавлена схема участника для экспериментального подключения консоли YPOO YP-M2352. Схема не проверена на оборудовании. Сохраните независимую аварийную остановку.
+
 ## 1.0.0-beta.19
 
 ### English

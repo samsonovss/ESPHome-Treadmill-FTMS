@@ -69,7 +69,7 @@ esphome:
   friendly_name: treadmill
   project:
     name: samsonovss.treadmill
-    version: "1.0.0-beta.19"
+    version: "1.0.0-beta.20"
   includes:
     - treadmill_dashboard.h
     - fc33_calibration_core.h
@@ -93,6 +93,12 @@ esphome:
 
   # Initialize runtime state and publish the KICKR RUN service data.
   on_boot:
+    - priority: -90
+      then:
+        - lambda: |-
+            const auto h = belt_sensor::Hall::unpack(id(belt_hall));
+            if (h.active && !belt_sensor::select_input(${pin_fc33}, h))
+              ESP_LOGE("belt_sensor", "Hall input unavailable");
     # Claim only root before native WebServer setup (priority 249).
     - priority: 250
       then:
@@ -245,7 +251,15 @@ text:
               id(pause_active) || id(treadmill_raw_data).state!=0 || id(calibration_active) ||
               id(start_calibration).is_running() || id(start_manual).is_running() || id(start_program).is_running() ||
               id(stop_program).is_running()) return;
-          fc33_calibration::edit_mechanics(x.c_str(),id(fc33_geometry));
+          const auto old = belt_sensor::Hall::unpack(id(belt_hall));
+          if (old.active && belt_sensor::measure(old).moving) return;
+          uint64_t fc = id(fc33_geometry);
+          uint32_t bits = id(belt_hall);
+          if (!belt_sensor::edit(x.c_str(), fc, bits)) return;
+          if ((old.active || bits != id(belt_hall)) &&
+              !belt_sensor::select_input(${pin_fc33}, belt_sensor::Hall::unpack(bits))) return;
+          id(fc33_geometry) = fc;
+          id(belt_hall) = bits;
 
   - platform: template
     id: time_zone

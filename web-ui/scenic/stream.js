@@ -38,7 +38,7 @@ async function osm(box,signal,compact=false){
     const key=box.join(',');
     const hit=areas.get(key);
     if(hit&&Date.now()-hit.time<1800000)return hit.data;
-    const query=`[out:json][timeout:24];(way[highway]B;way[waterway]B;nwr[natural~"^(water|tree|wood|grassland|scrub|sand|beach|bare_rock|scree|shingle|glacier|heath|fell|mud)$"]B;nwr[building]B;nwr[water]B;nwr[landuse~"^(forest|grass|meadow|reservoir|basin|recreation_ground|farmland|farmyard|pasture|vineyard|orchard|flowerbed|construction)$"]B;nwr[leisure~"^(park|garden|nature_reserve|pitch)$"]B;way[area=yes][surface]B;way[amenity=parking]B;node[amenity=bench]B;node[highway=street_lamp]B;);out body geom;`.replace(/B/g,'('+key+')');
+    const query=`[out:json][timeout:24];(way[highway]B;way[waterway]B;nwr[natural~"^(water|tree|wood|grassland|scrub|sand|beach|bare_rock|scree|shingle|glacier|heath|fell|mud|wetland|cliff|rock)$"]B;nwr[building]B;nwr[water]B;nwr[landuse~"^(forest|grass|meadow|reservoir|basin|recreation_ground|farmland|farmyard|pasture|vineyard|orchard|plant_nursery|flowerbed|construction)$"]B;nwr[leisure~"^(park|garden|nature_reserve|pitch)$"]B;way[area=yes][surface]B;way[amenity=parking]B;node[amenity=bench]B;node[highway~"^(street_lamp|stop|give_way|traffic_sign)$"]B;node[traffic_sign]B;node[railway~"^(level_crossing|crossing)$"]B;node[waterway=waterfall]B;way[barrier~"^(fence|guard_rail|retaining_wall)$"]B;way[man_made~"^(quay|embankment)$"]B;);out body geom;`.replace(/B/g,'('+key+')');
     let data;
     try{data=await read('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query),signal,6000000,true);}
     catch(e){
