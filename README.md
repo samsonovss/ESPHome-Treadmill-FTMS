@@ -15,13 +15,17 @@ With access to **native incline control in Zwift**, you’ll feel the deck rise 
 
 https://github.com/user-attachments/assets/f829769c-47f4-4251-8f99-d2f9a6cf358a
 
-## 3D GPS routes (beta)
+## 🌍 Run real-world routes in 3D (beta)
+
+Run a GPS route through a 3D world generated in your browser. Real map and elevation data define the roads, terrain and building locations. The browser adds details like trees and building facades.
+
+**Built into the treadmill’s web interface. No Zwift or other fitness apps required.**
 
 https://github.com/user-attachments/assets/361886ec-60e2-40ba-b66f-51f4a4742e15
 
 <sub>© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · AWS Terrain Tiles</sub>
 
-Open a GPS route in full screen and tap **3D**. Your browser renders real roads and terrain and adds buildings and trees based on map data. Run in first person or follow the runner, and adjust lighting and graphics as you go.
+Open a GPS route in full screen and tap **3D**. Run in first person or follow the runner, and adjust lighting and graphics as you go.
 
 3D requires WebGL and internet access. Switching back to **2D** keeps your workout running, preserves your position and leaves the incline unchanged.
 
